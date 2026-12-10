@@ -1,0 +1,3332 @@
+diff --git a/arch/arm64/boot/dts/exynos/exynos9820-mali_common.dtsi b/arch/arm64/boot/dts/exynos/exynos9820-mali_common.dtsi
+index b09814a6cbee..5f7dd04cc9d5 100644
+--- a/arch/arm64/boot/dts/exynos/exynos9820-mali_common.dtsi
++++ b/arch/arm64/boot/dts/exynos/exynos9820-mali_common.dtsi
+@@ -1,3 +1,14 @@
++/*
++ * SAMSUNG EXYNOS7885 SoC device tree source
++ *
++ * Copyright (c) 2018 Samsung Electronics Co., Ltd.
++ *		http://www.samsung.com
++ *
++ * This program is free software; you can redistribute it and/or modify
++ * it under the terms of the GNU General Public License version 2 as
++ * published by the Free Software Foundation.
++*/
++
+ / {
+ 	/* mali */
+     mali: mali@18500000 {
+@@ -13,19 +24,32 @@
+         #cooling-cells = <2>; /* min followed by max */
+ 		governor = "interactive";
+ 		interactive_info = <260000 94 0>;
+-        #include "exynos9820-mali_tables.dtsi"
++		gpu_dvfs_table_size = <9 8>; /*<row col>*/
++		/*  8 columns      freq  down   up  stay  mif    little  middle   big  */
++		gpu_dvfs_table = <  702000    78  100   9  2093000 1456000       0 1820000
++		                    650000    78   98   5  2093000 1456000       0 2080000
++		                    572000    78   98   5  1794000       0       0       0
++		                    433000    78   95   1  1352000       0       0       0
++		                    377000    78   90   1  1352000       0       0       0
++		                    325000    78   85   1  1014000       0       0       0
++		                    260000    78   85   1   676000       0       0       0
++		                    200000    78   85   1   676000       0       0       0
++		                    156000     0   85   1   676000       0       0       0 >;
+ 		gpu_sustainable_info = <433000 95 949000 1690000 520000>;
+ 		gpu_pmqos_cpu_cluster_num = <3>;
+ 		gpu_pmu_status_reg_offset = <0x2104>;
+ 		gpu_pmu_status_local_pwr_mask = <0x1>; /*0x1 << 0*/
+-		gpu_dvfs_start_clock = <100000>;
+-		gpu_dvfs_bl_config_clock = <100000>;
+-		gpu_default_voltage = <537500>;
++		gpu_max_clock = <702000>;
++		gpu_max_clock_limit = <702000>;
++		gpu_min_clock = <156000>;
++		gpu_dvfs_start_clock = <260000>;
++		gpu_dvfs_bl_config_clock = <156000>;
++		gpu_default_voltage = <800000>;
+ 		gpu_cold_minimum_vol = <0>;
+ 		gpu_voltage_offset_margin = <37500>;
+ 		gpu_tmu_control = <1>;
+-		gpu_temp_throttling_level_num = <1>;
+-		gpu_temp_throttling = <650000>;
++		gpu_temp_throttling_level_num = <6>;
++		gpu_temp_throttling = <650000 572000 455000 325000 260000 156000>;
+ 		gpu_power_coeff = <625>;
+ 		gpu_dvfs_time_interval = <5>; /*1 tick : 10ms*/
+ 		gpu_default_wakeup_lock = <1>;
+@@ -39,13 +63,13 @@
+ 		gpu_pmqos_int_disable = <1>;
+ 		gpu_pmqos_mif_max_clock = <2094000>;
+ 		gpu_pmqos_mif_max_clock_base = <650000>;
+-		gpu_cl_dvfs_start_base = <100000>;
+-		gpu_debug_level = <1>; /*DEBUG(1) INFO(2) WARNING(3) ERROR(4)*/
++		gpu_cl_dvfs_start_base = <377000>;
++		gpu_debug_level = <3>; /*DEBUG(1) INFO(2) WARNING(3) ERROR(4)*/
+ 		gpu_trace_level = <8>; /*TRACE_ALL*/
+-		gpu_mo_min_clock = <100000>;
++		gpu_mo_min_clock = <377000>;
+ 		gpu_boost_gpu_min_lock = <0>;
+ 		gpu_boost_egl_min_lock = <1872000>;
+-		gpu_vk_boost_max_lock = <754000>;
++		gpu_vk_boost_max_lock = <325000>;
+ 		gpu_vk_boost_mif_min_lock = <1014000>;
+ 		gpu_bts_support = <1>;
+ 		gpu_asv_cali_lock_val = <0>; /*Should check this value when MALI_ASV_CALIBRATION_SUPPORT is enabled*/
+diff --git a/arch/arm64/boot/dts/exynos/exynos9820-mali_tables.dtsi b/arch/arm64/boot/dts/exynos/exynos9820-mali_tables.dtsi
+deleted file mode 100644
+index 7791c063271d..000000000000
+--- a/arch/arm64/boot/dts/exynos/exynos9820-mali_tables.dtsi
++++ /dev/null
+@@ -1,60 +0,0 @@
+-/*
+- * Shared GPU DVFS/PMQoS tables for Exynos9820 Mali.
+- *
+- * This file is included inside the Mali node/overlay.
+- */
+-
+-gpu_dvfs_table_size = <22 8>; /*<row col>*/
+-/*  8 columns           freq    down   up  stay  mif    little  middle   big  */
+-gpu_dvfs_table = <
+-		  1144000    85   99   8  2093000 1456000       0 1820000
+-		  1118000    85   98   8  2093000 1456000       0 1820000
+-		  1092000    83   96   8  2093000 1456000       0 1820000
+-		  1066000    81   94   8  2093000 1456000       0 1820000
+-		  1014000    79   92   8  2093000 1456000       0 1820000
+-		   962000    77   90   8  2093000 1456000       0 1820000
+-		   910000    75   88   8  2093000 1456000       0 1820000
+-		   858000    72   86   8  2093000 1456000       0 1820000
+-		   806000    70   84   8  2093000 1456000       0 1820000
+-		   754000    68   82   7  2093000 1456000       0 1820000
+-		   702000    66   80   7  2093000 1456000       0 1820000
+-		   676000    64   78   6  2093000 1456000       0 2080000
+-		   650000    62   76   6  2093000 1456000       0 2080000
+-		   598000    60   74   5  2093000 1456000       0 2080000
+-		   572000    58   72   5  1794000       0       0       0
+-		   433000    50   70   3  1352000       0       0       0
+-		   377000    48   68   3  1352000       0       0       0
+-		   325000    46   66   3  1014000       0       0       0
+-		   260000    42   62   2   676000       0       0       0
+-		   200000    38   58   2   676000       0       0       0
+-		   156000    34   54   2   676000       0       0       0
+-		   100000    30   50   1   676000       0       0       0 >;
+-
+-gpu_cl_pmqos_table_size = <22 5>;
+-gpu_cl_pmqos_table = <
+-	1144000 2093000 1456000      0 1820000
+-	1118000 2093000 1456000      0 1820000
+-	1092000 2093000 1456000      0 1820000
+-	1066000 2093000 1456000      0 1820000
+-	1014000 2093000 1456000      0 1820000
+-	962000 2093000 1456000       0 1820000
+-	910000 2093000 1456000       0 1820000
+-	858000 2093000 1456000       0 1820000
+-	806000 2093000 1456000       0 1820000
+-	754000 2093000 1456000       0 1820000
+-	702000 2093000 1456000       0 1820000
+-	676000 2093000 1456000       0 2080000
+-	650000 2093000 1456000       0 2080000
+-	598000 2093000 1456000       0 2080000
+-	572000 1794000       0       0       0
+-	433000 1352000       0       0       0
+-	377000 1352000       0       0       0
+-	325000 1014000       0       0       0
+-	260000  676000       0       0       0
+-	200000  676000       0       0       0
+-	156000  676000       0       0       0
+-	100000  676000       0       0       0 >;
+-
+-gpu_max_clock = <1144000>;
+-gpu_max_clock_limit = <1144000>;
+-gpu_min_clock = <100000>;
+diff --git a/arch/arm64/boot/dts/exynos/exynos9820.dts b/arch/arm64/boot/dts/exynos/exynos9820.dts
+index 3fc874dfd14f..1508ef2f7f0c 100644
+--- a/arch/arm64/boot/dts/exynos/exynos9820.dts
++++ b/arch/arm64/boot/dts/exynos/exynos9820.dts
+@@ -5893,35 +5893,35 @@
+ 			cooling-maps {
+ 				map0 {
+ 				     trip = <&little_alert0>;
+-				     cooling-device = <&cpufreq_domain0 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>;
++				     cooling-device = <&cpufreq_domain0 0 0>;
+ 				};
+ 				map1 {
+ 				     trip = <&little_alert1>;
+-				     cooling-device = <&cpufreq_domain0 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>;
++				     cooling-device = <&cpufreq_domain0 0 0>;
+ 			       };
+ 				map2 {
+ 				     trip = <&little_alert2>;
+-				     cooling-device = <&cpufreq_domain0 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>;
++				     cooling-device = <&cpufreq_domain0 0 0>;
+ 				};
+ 				map3 {
+ 				     trip = <&little_alert3>;
+-				     cooling-device = <&cpufreq_domain0 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>;
++				     cooling-device = <&cpufreq_domain0 0 0>;
+ 				};
+ 				map4 {
+ 				     trip = <&little_alert4>;
+-				     cooling-device = <&cpufreq_domain0 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>;
++				     cooling-device = <&cpufreq_domain0 0 0>;
+ 				};
+ 				map5 {
+ 				     trip = <&little_alert5>;
+-				     cooling-device = <&cpufreq_domain0 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>;
++				     cooling-device = <&cpufreq_domain0 0 0>;
+ 			       };
+ 				map6 {
+ 				     trip = <&little_alert6>;
+-				     cooling-device = <&cpufreq_domain0 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>;
++				     cooling-device = <&cpufreq_domain0 0 0>;
+ 				};
+ 				map7 {
+ 				     trip = <&little_hot>;
+-				     cooling-device = <&cpufreq_domain0 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>;
++				     cooling-device = <&cpufreq_domain0 0 0>;
+ 				};
+ 			};
+ 		};
+diff --git a/arch/arm64/boot/dts/exynos/exynos9825-r.dts b/arch/arm64/boot/dts/exynos/exynos9825-r.dts
+index 36cac2faa4eb..b83def22cb40 100644
+--- a/arch/arm64/boot/dts/exynos/exynos9825-r.dts
++++ b/arch/arm64/boot/dts/exynos/exynos9825-r.dts
+@@ -5859,35 +5859,35 @@
+ 			cooling-maps {
+ 				map0 {
+ 				     trip = <&little_alert0>;
+-				     cooling-device = <&cpufreq_domain0 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>;
++				     cooling-device = <&cpufreq_domain0 0 0>;
+ 				};
+ 				map1 {
+ 				     trip = <&little_alert1>;
+-				     cooling-device = <&cpufreq_domain0 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>;
++				     cooling-device = <&cpufreq_domain0 0 0>;
+ 			       };
+ 				map2 {
+ 				     trip = <&little_alert2>;
+-				     cooling-device = <&cpufreq_domain0 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>;
++				     cooling-device = <&cpufreq_domain0 0 0>;
+ 				};
+ 				map3 {
+ 				     trip = <&little_alert3>;
+-				     cooling-device = <&cpufreq_domain0 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>;
++				     cooling-device = <&cpufreq_domain0 0 0>;
+ 				};
+ 				map4 {
+ 				     trip = <&little_alert4>;
+-				     cooling-device = <&cpufreq_domain0 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>;
++				     cooling-device = <&cpufreq_domain0 0 0>;
+ 				};
+ 				map5 {
+ 				     trip = <&little_alert5>;
+-				     cooling-device = <&cpufreq_domain0 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>;
++				     cooling-device = <&cpufreq_domain0 0 0>;
+ 			       };
+ 				map6 {
+ 				     trip = <&little_alert6>;
+-				     cooling-device = <&cpufreq_domain0 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>;
++				     cooling-device = <&cpufreq_domain0 0 0>;
+ 				};
+ 				map7 {
+ 				     trip = <&little_hot>;
+-				     cooling-device = <&cpufreq_domain0 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>;
++				     cooling-device = <&cpufreq_domain0 0 0>;
+ 				};
+ 			};
+ 		};
+diff --git a/arch/arm64/boot/dts/exynos/exynos9825.dts b/arch/arm64/boot/dts/exynos/exynos9825.dts
+index c6f8b0092bb6..a3bbd1042fab 100644
+--- a/arch/arm64/boot/dts/exynos/exynos9825.dts
++++ b/arch/arm64/boot/dts/exynos/exynos9825.dts
+@@ -5893,35 +5893,35 @@
+ 			cooling-maps {
+ 				map0 {
+ 				     trip = <&little_alert0>;
+-				     cooling-device = <&cpufreq_domain0 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>;
++				     cooling-device = <&cpufreq_domain0 0 0>;
+ 				};
+ 				map1 {
+ 				     trip = <&little_alert1>;
+-				     cooling-device = <&cpufreq_domain0 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>;
++				     cooling-device = <&cpufreq_domain0 0 0>;
+ 			       };
+ 				map2 {
+ 				     trip = <&little_alert2>;
+-				     cooling-device = <&cpufreq_domain0 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>;
++				     cooling-device = <&cpufreq_domain0 0 0>;
+ 				};
+ 				map3 {
+ 				     trip = <&little_alert3>;
+-				     cooling-device = <&cpufreq_domain0 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>;
++				     cooling-device = <&cpufreq_domain0 0 0>;
+ 				};
+ 				map4 {
+ 				     trip = <&little_alert4>;
+-				     cooling-device = <&cpufreq_domain0 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>;
++				     cooling-device = <&cpufreq_domain0 0 0>;
+ 				};
+ 				map5 {
+ 				     trip = <&little_alert5>;
+-				     cooling-device = <&cpufreq_domain0 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>;
++				     cooling-device = <&cpufreq_domain0 0 0>;
+ 			       };
+ 				map6 {
+ 				     trip = <&little_alert6>;
+-				     cooling-device = <&cpufreq_domain0 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>;
++				     cooling-device = <&cpufreq_domain0 0 0>;
+ 				};
+ 				map7 {
+ 				     trip = <&little_hot>;
+-				     cooling-device = <&cpufreq_domain0 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>;
++				     cooling-device = <&cpufreq_domain0 0 0>;
+ 				};
+ 			};
+ 		};
+diff --git a/arch/arm64/boot/dts/samsung/exynos9820-beyond0lte_eur_open_17.dts b/arch/arm64/boot/dts/samsung/exynos9820-beyond0lte_eur_open_17.dts
+index c8b692fd20af..ec770b64a84b 100644
+--- a/arch/arm64/boot/dts/samsung/exynos9820-beyond0lte_eur_open_17.dts
++++ b/arch/arm64/boot/dts/samsung/exynos9820-beyond0lte_eur_open_17.dts
+@@ -21,7 +21,6 @@
+ #include "exynos9820-beyond0lte_fingerprint_00.dtsi"
+ #include "exynos9820-beyond0lte_eur_open_gpio_00.dtsi"
+ #include "exynos9820-beyond0lte_optics-r00.dtsi"
+-#include "exynos9820-mali.dtsi"
+ 
+ / {
+ 	compatible = "samsung,BEYOND0LTE EUR OPEN 17", "samsung,EXYNOS9820";
+diff --git a/arch/arm64/boot/dts/samsung/exynos9820-beyond0lte_eur_open_18.dts b/arch/arm64/boot/dts/samsung/exynos9820-beyond0lte_eur_open_18.dts
+index 503d66e162e9..340c79ee3e3c 100644
+--- a/arch/arm64/boot/dts/samsung/exynos9820-beyond0lte_eur_open_18.dts
++++ b/arch/arm64/boot/dts/samsung/exynos9820-beyond0lte_eur_open_18.dts
+@@ -21,7 +21,6 @@
+ #include "exynos9820-beyond0lte_fingerprint_00.dtsi"
+ #include "exynos9820-beyond0lte_eur_open_gpio_02.dtsi"
+ #include "exynos9820-beyond0lte_optics-r00.dtsi"
+-#include "exynos9820-mali_rev2.dtsi"
+ 
+ / {
+ 	compatible = "samsung,BEYOND0LTE EUR OPEN 18", "samsung,EXYNOS9820";
+diff --git a/arch/arm64/boot/dts/samsung/exynos9820-beyond0lte_eur_open_19.dts b/arch/arm64/boot/dts/samsung/exynos9820-beyond0lte_eur_open_19.dts
+index 6c532ffe5ed6..5d3ae374baef 100644
+--- a/arch/arm64/boot/dts/samsung/exynos9820-beyond0lte_eur_open_19.dts
++++ b/arch/arm64/boot/dts/samsung/exynos9820-beyond0lte_eur_open_19.dts
+@@ -21,7 +21,6 @@
+ #include "exynos9820-beyond0lte_fingerprint_19.dtsi"
+ #include "exynos9820-beyond0lte_eur_open_gpio_03.dtsi"
+ #include "exynos9820-beyond0lte_optics-r00.dtsi"
+-#include "exynos9820-mali_rev2.dtsi"
+ 
+ / {
+ 	compatible = "samsung,BEYOND0LTE EUR OPEN 19", "samsung,EXYNOS9820";
+diff --git a/arch/arm64/boot/dts/samsung/exynos9820-beyond0lte_eur_open_20.dts b/arch/arm64/boot/dts/samsung/exynos9820-beyond0lte_eur_open_20.dts
+index e79efed02743..3a47a41e2b47 100644
+--- a/arch/arm64/boot/dts/samsung/exynos9820-beyond0lte_eur_open_20.dts
++++ b/arch/arm64/boot/dts/samsung/exynos9820-beyond0lte_eur_open_20.dts
+@@ -21,7 +21,6 @@
+ #include "exynos9820-beyond0lte_fingerprint_20.dtsi"
+ #include "exynos9820-beyond0lte_eur_open_gpio_04.dtsi"
+ #include "exynos9820-beyond0lte_optics-r00.dtsi"
+-#include "exynos9820-mali_rev2.dtsi"
+ 
+ / {
+ 	compatible = "samsung,BEYOND0LTE EUR OPEN 20", "samsung,EXYNOS9820";
+diff --git a/arch/arm64/boot/dts/samsung/exynos9820-beyond0lte_eur_open_22.dts b/arch/arm64/boot/dts/samsung/exynos9820-beyond0lte_eur_open_22.dts
+index e30d41c6eda0..75ef075c185f 100644
+--- a/arch/arm64/boot/dts/samsung/exynos9820-beyond0lte_eur_open_22.dts
++++ b/arch/arm64/boot/dts/samsung/exynos9820-beyond0lte_eur_open_22.dts
+@@ -21,7 +21,6 @@
+ #include "exynos9820-beyond0lte_fingerprint_20.dtsi"
+ #include "exynos9820-beyond0lte_eur_open_gpio_04.dtsi"
+ #include "exynos9820-beyond0lte_optics-r00.dtsi"
+-#include "exynos9820-mali_rev2.dtsi"
+ 
+ / {
+ 	compatible = "samsung,BEYOND0LTE EUR OPEN 22", "samsung,EXYNOS9820";
+diff --git a/arch/arm64/boot/dts/samsung/exynos9820-beyond0lte_eur_open_24.dts b/arch/arm64/boot/dts/samsung/exynos9820-beyond0lte_eur_open_24.dts
+index fa8e12321370..231f660310b0 100644
+--- a/arch/arm64/boot/dts/samsung/exynos9820-beyond0lte_eur_open_24.dts
++++ b/arch/arm64/boot/dts/samsung/exynos9820-beyond0lte_eur_open_24.dts
+@@ -21,7 +21,6 @@
+ #include "exynos9820-beyond0lte_fingerprint_20.dtsi"
+ #include "exynos9820-beyond0lte_eur_open_gpio_06a.dtsi"
+ #include "exynos9820-beyond0lte_optics-r00.dtsi"
+-#include "exynos9820-mali_rev2.dtsi"
+ 
+ / {
+ 	compatible = "samsung,BEYOND0LTE EUR OPEN 24", "samsung,EXYNOS9820";
+diff --git a/arch/arm64/boot/dts/samsung/exynos9820-beyond0lte_eur_open_25.dts b/arch/arm64/boot/dts/samsung/exynos9820-beyond0lte_eur_open_25.dts
+index de6e6b0a0bcc..bc4f94a5a45f 100644
+--- a/arch/arm64/boot/dts/samsung/exynos9820-beyond0lte_eur_open_25.dts
++++ b/arch/arm64/boot/dts/samsung/exynos9820-beyond0lte_eur_open_25.dts
+@@ -21,7 +21,6 @@
+ #include "exynos9820-beyond0lte_fingerprint_20.dtsi"
+ #include "exynos9820-beyond0lte_eur_open_gpio_06b.dtsi"
+ #include "exynos9820-beyond0lte_optics-r00.dtsi"
+-#include "exynos9820-mali_rev2.dtsi"
+ 
+ / {
+ 	compatible = "samsung,BEYOND0LTE EUR OPEN 25", "samsung,EXYNOS9820";
+diff --git a/arch/arm64/boot/dts/samsung/exynos9820-beyond1lte_eur_open_17.dts b/arch/arm64/boot/dts/samsung/exynos9820-beyond1lte_eur_open_17.dts
+index 8f558af17b61..3470f104e03a 100644
+--- a/arch/arm64/boot/dts/samsung/exynos9820-beyond1lte_eur_open_17.dts
++++ b/arch/arm64/boot/dts/samsung/exynos9820-beyond1lte_eur_open_17.dts
+@@ -22,7 +22,6 @@
+ #include "exynos9820-beyond1lte_eur_open_gpio_00.dtsi"
+ #include "exynos9820-beyond2lte_motor.dtsi"
+ #include "exynos9820-beyond1lte_optics-r00.dtsi"
+-#include "exynos9820-mali.dtsi"
+ 
+ / {
+ 	compatible = "samsung,BEYOND1LTE EUR OPEN 17", "samsung,EXYNOS9820";
+diff --git a/arch/arm64/boot/dts/samsung/exynos9820-beyond1lte_eur_open_18.dts b/arch/arm64/boot/dts/samsung/exynos9820-beyond1lte_eur_open_18.dts
+index de27880316fd..e4fc65cce4a1 100644
+--- a/arch/arm64/boot/dts/samsung/exynos9820-beyond1lte_eur_open_18.dts
++++ b/arch/arm64/boot/dts/samsung/exynos9820-beyond1lte_eur_open_18.dts
+@@ -22,7 +22,6 @@
+ #include "exynos9820-beyond1lte_fingerprint_00.dtsi"
+ #include "exynos9820-beyond1lte_eur_open_gpio_02.dtsi"
+ #include "exynos9820-beyond1lte_optics-r00.dtsi"
+-#include "exynos9820-mali_rev2.dtsi"
+ 
+ / {
+ 	compatible = "samsung,BEYOND1LTE EUR OPEN 18", "samsung,EXYNOS9820";
+diff --git a/arch/arm64/boot/dts/samsung/exynos9820-beyond1lte_eur_open_19.dts b/arch/arm64/boot/dts/samsung/exynos9820-beyond1lte_eur_open_19.dts
+index 06b206578f2b..a04fae2cc805 100644
+--- a/arch/arm64/boot/dts/samsung/exynos9820-beyond1lte_eur_open_19.dts
++++ b/arch/arm64/boot/dts/samsung/exynos9820-beyond1lte_eur_open_19.dts
+@@ -22,7 +22,6 @@
+ #include "exynos9820-beyond1lte_fingerprint_00.dtsi"
+ #include "exynos9820-beyond1lte_eur_open_gpio_03.dtsi"
+ #include "exynos9820-beyond1lte_optics-r00.dtsi"
+-#include "exynos9820-mali_rev2.dtsi"
+ 
+ / {
+ 	compatible = "samsung,BEYOND1LTE EUR OPEN 19", "samsung,EXYNOS9820";
+diff --git a/arch/arm64/boot/dts/samsung/exynos9820-beyond1lte_eur_open_20.dts b/arch/arm64/boot/dts/samsung/exynos9820-beyond1lte_eur_open_20.dts
+index 44c1b7ae1e71..8985aa58a8f0 100644
+--- a/arch/arm64/boot/dts/samsung/exynos9820-beyond1lte_eur_open_20.dts
++++ b/arch/arm64/boot/dts/samsung/exynos9820-beyond1lte_eur_open_20.dts
+@@ -22,7 +22,6 @@
+ #include "exynos9820-beyond1lte_fingerprint_00.dtsi"
+ #include "exynos9820-beyond1lte_eur_open_gpio_04.dtsi"
+ #include "exynos9820-beyond1lte_optics-r00.dtsi"
+-#include "exynos9820-mali_rev2.dtsi"
+ 
+ / {
+ 	compatible = "samsung,BEYOND1LTE EUR OPEN 20", "samsung,EXYNOS9820";
+diff --git a/arch/arm64/boot/dts/samsung/exynos9820-beyond1lte_eur_open_21.dts b/arch/arm64/boot/dts/samsung/exynos9820-beyond1lte_eur_open_21.dts
+index 16b5e14e98a2..b48664f48e44 100644
+--- a/arch/arm64/boot/dts/samsung/exynos9820-beyond1lte_eur_open_21.dts
++++ b/arch/arm64/boot/dts/samsung/exynos9820-beyond1lte_eur_open_21.dts
+@@ -22,7 +22,6 @@
+ #include "exynos9820-beyond1lte_fingerprint_00.dtsi"
+ #include "exynos9820-beyond1lte_eur_open_gpio_04.dtsi"
+ #include "exynos9820-beyond1lte_optics-r00.dtsi"
+-#include "exynos9820-mali_rev2.dtsi"
+ 
+ / {
+ 	compatible = "samsung,BEYOND1LTE EUR OPEN 21", "samsung,EXYNOS9820";
+diff --git a/arch/arm64/boot/dts/samsung/exynos9820-beyond1lte_eur_open_22.dts b/arch/arm64/boot/dts/samsung/exynos9820-beyond1lte_eur_open_22.dts
+index f058d805e431..b5841bda3815 100644
+--- a/arch/arm64/boot/dts/samsung/exynos9820-beyond1lte_eur_open_22.dts
++++ b/arch/arm64/boot/dts/samsung/exynos9820-beyond1lte_eur_open_22.dts
+@@ -22,7 +22,6 @@
+ #include "exynos9820-beyond1lte_fingerprint_00.dtsi"
+ #include "exynos9820-beyond1lte_eur_open_gpio_04.dtsi"
+ #include "exynos9820-beyond1lte_optics-r00.dtsi"
+-#include "exynos9820-mali_rev2.dtsi"
+ 
+ / {
+ 	compatible = "samsung,BEYOND1LTE EUR OPEN 22", "samsung,EXYNOS9820";
+diff --git a/arch/arm64/boot/dts/samsung/exynos9820-beyond1lte_eur_open_23.dts b/arch/arm64/boot/dts/samsung/exynos9820-beyond1lte_eur_open_23.dts
+index 3665208c4c23..8884c6aa2e0e 100644
+--- a/arch/arm64/boot/dts/samsung/exynos9820-beyond1lte_eur_open_23.dts
++++ b/arch/arm64/boot/dts/samsung/exynos9820-beyond1lte_eur_open_23.dts
+@@ -22,7 +22,6 @@
+ #include "exynos9820-beyond1lte_fingerprint_00.dtsi"
+ #include "exynos9820-beyond1lte_eur_open_gpio_04.dtsi"
+ #include "exynos9820-beyond1lte_optics-r00.dtsi"
+-#include "exynos9820-mali_rev2.dtsi"
+ 
+ / {
+ 	compatible = "samsung,BEYOND1LTE EUR OPEN 23", "samsung,EXYNOS9820";
+diff --git a/arch/arm64/boot/dts/samsung/exynos9820-beyond1lte_eur_open_24.dts b/arch/arm64/boot/dts/samsung/exynos9820-beyond1lte_eur_open_24.dts
+index abe70e2bfd92..2dbb9cad789b 100644
+--- a/arch/arm64/boot/dts/samsung/exynos9820-beyond1lte_eur_open_24.dts
++++ b/arch/arm64/boot/dts/samsung/exynos9820-beyond1lte_eur_open_24.dts
+@@ -22,7 +22,6 @@
+ #include "exynos9820-beyond1lte_fingerprint_00.dtsi"
+ #include "exynos9820-beyond1lte_eur_open_gpio_04.dtsi"
+ #include "exynos9820-beyond1lte_optics-r00.dtsi"
+-#include "exynos9820-mali_rev2.dtsi"
+ 
+ / {
+ 	compatible = "samsung,BEYOND1LTE EUR OPEN 24", "samsung,EXYNOS9820";
+diff --git a/arch/arm64/boot/dts/samsung/exynos9820-beyond1lte_eur_open_26.dts b/arch/arm64/boot/dts/samsung/exynos9820-beyond1lte_eur_open_26.dts
+index deb77decb876..7441b84c7515 100644
+--- a/arch/arm64/boot/dts/samsung/exynos9820-beyond1lte_eur_open_26.dts
++++ b/arch/arm64/boot/dts/samsung/exynos9820-beyond1lte_eur_open_26.dts
+@@ -22,7 +22,6 @@
+ #include "exynos9820-beyond1lte_fingerprint_00.dtsi"
+ #include "exynos9820-beyond1lte_eur_open_gpio_07.dtsi"
+ #include "exynos9820-beyond1lte_optics-r00.dtsi"
+-#include "exynos9820-mali_rev2.dtsi"
+ 
+ / {
+ 	compatible = "samsung,BEYOND1LTE EUR OPEN 26", "samsung,EXYNOS9820";
+diff --git a/arch/arm64/boot/dts/samsung/exynos9820-beyond2lte_eur_open_04.dts b/arch/arm64/boot/dts/samsung/exynos9820-beyond2lte_eur_open_04.dts
+index 34ba5a80d679..e8ba6694898c 100644
+--- a/arch/arm64/boot/dts/samsung/exynos9820-beyond2lte_eur_open_04.dts
++++ b/arch/arm64/boot/dts/samsung/exynos9820-beyond2lte_eur_open_04.dts
+@@ -21,7 +21,6 @@
+ #include "exynos9820-beyond2lte_fingerprint_00.dtsi"
+ #include "exynos9820-beyond2lte_motor.dtsi"
+ #include "exynos9820-beyond2lte_optics-r03.dtsi"
+-#include "exynos9820-mali.dtsi"
+ 
+ / {
+ 	compatible = "samsung,BEYOND2LTE EUR OPEN 04", "samsung,EXYNOS9820";
+diff --git a/arch/arm64/boot/dts/samsung/exynos9820-beyond2lte_eur_open_16.dts b/arch/arm64/boot/dts/samsung/exynos9820-beyond2lte_eur_open_16.dts
+index e46fd2ef06d1..2106b06ba816 100644
+--- a/arch/arm64/boot/dts/samsung/exynos9820-beyond2lte_eur_open_16.dts
++++ b/arch/arm64/boot/dts/samsung/exynos9820-beyond2lte_eur_open_16.dts
+@@ -21,7 +21,6 @@
+ #include "exynos9820-beyond2lte_fingerprint_00.dtsi"
+ #include "exynos9820-beyond2lte_motor.dtsi"
+ #include "exynos9820-beyond2lte_optics-r03.dtsi"
+-#include "exynos9820-mali.dtsi"
+ 
+ / {
+ 	compatible = "samsung,BEYOND2LTE EUR OPEN 16", "samsung,EXYNOS9820";
+diff --git a/arch/arm64/boot/dts/samsung/exynos9820-beyond2lte_eur_open_17.dts b/arch/arm64/boot/dts/samsung/exynos9820-beyond2lte_eur_open_17.dts
+index 978872fe1634..8c49c47b0919 100644
+--- a/arch/arm64/boot/dts/samsung/exynos9820-beyond2lte_eur_open_17.dts
++++ b/arch/arm64/boot/dts/samsung/exynos9820-beyond2lte_eur_open_17.dts
+@@ -22,7 +22,6 @@
+ #include "exynos9820-beyond2lte_motor.dtsi"
+ #include "exynos9820-beyond2lte_eur_open_gpio_00.dtsi"
+ #include "exynos9820-beyond2lte_optics-r03.dtsi"
+-#include "exynos9820-mali.dtsi"
+ 
+ / {
+ 	compatible = "samsung,BEYOND2LTE EUR OPEN 17", "samsung,EXYNOS9820";
+diff --git a/arch/arm64/boot/dts/samsung/exynos9820-beyond2lte_eur_open_18.dts b/arch/arm64/boot/dts/samsung/exynos9820-beyond2lte_eur_open_18.dts
+index a95cbf684435..6590d6f454d1 100644
+--- a/arch/arm64/boot/dts/samsung/exynos9820-beyond2lte_eur_open_18.dts
++++ b/arch/arm64/boot/dts/samsung/exynos9820-beyond2lte_eur_open_18.dts
+@@ -22,7 +22,6 @@
+ #include "exynos9820-beyond2lte_fingerprint_00.dtsi"
+ #include "exynos9820-beyond2lte_eur_open_gpio_02.dtsi"
+ #include "exynos9820-beyond2lte_optics-r03.dtsi"
+-#include "exynos9820-mali_rev2.dtsi"
+ 
+ / {
+ 	compatible = "samsung,BEYOND2LTE EUR OPEN 18", "samsung,EXYNOS9820";
+diff --git a/arch/arm64/boot/dts/samsung/exynos9820-beyond2lte_eur_open_19.dts b/arch/arm64/boot/dts/samsung/exynos9820-beyond2lte_eur_open_19.dts
+index 46487db2197c..95f0f292230f 100644
+--- a/arch/arm64/boot/dts/samsung/exynos9820-beyond2lte_eur_open_19.dts
++++ b/arch/arm64/boot/dts/samsung/exynos9820-beyond2lte_eur_open_19.dts
+@@ -22,7 +22,6 @@
+ #include "exynos9820-beyond2lte_fingerprint_00.dtsi"
+ #include "exynos9820-beyond2lte_eur_open_gpio_03.dtsi"
+ #include "exynos9820-beyond2lte_optics-r03.dtsi"
+-#include "exynos9820-mali_rev2.dtsi"
+ 
+ / {
+ 	compatible = "samsung,BEYOND2LTE EUR OPEN 19", "samsung,EXYNOS9820";
+diff --git a/arch/arm64/boot/dts/samsung/exynos9820-beyond2lte_eur_open_20.dts b/arch/arm64/boot/dts/samsung/exynos9820-beyond2lte_eur_open_20.dts
+index 71a383d9fa43..5a199547408f 100644
+--- a/arch/arm64/boot/dts/samsung/exynos9820-beyond2lte_eur_open_20.dts
++++ b/arch/arm64/boot/dts/samsung/exynos9820-beyond2lte_eur_open_20.dts
+@@ -22,7 +22,6 @@
+ #include "exynos9820-beyond2lte_fingerprint_00.dtsi"
+ #include "exynos9820-beyond2lte_eur_open_gpio_04.dtsi"
+ #include "exynos9820-beyond2lte_optics-r03.dtsi"
+-#include "exynos9820-mali_rev2.dtsi"
+ 
+ / {
+ 	compatible = "samsung,BEYOND2LTE EUR OPEN 20", "samsung,EXYNOS9820";
+diff --git a/arch/arm64/boot/dts/samsung/exynos9820-beyond2lte_eur_open_23.dts b/arch/arm64/boot/dts/samsung/exynos9820-beyond2lte_eur_open_23.dts
+index 5de79ccebace..83a773e44730 100644
+--- a/arch/arm64/boot/dts/samsung/exynos9820-beyond2lte_eur_open_23.dts
++++ b/arch/arm64/boot/dts/samsung/exynos9820-beyond2lte_eur_open_23.dts
+@@ -22,7 +22,6 @@
+ #include "exynos9820-beyond2lte_fingerprint_00.dtsi"
+ #include "exynos9820-beyond2lte_eur_open_gpio_04.dtsi"
+ #include "exynos9820-beyond2lte_optics-r03.dtsi"
+-#include "exynos9820-mali_rev2.dtsi"
+ 
+ / {
+ 	compatible = "samsung,BEYOND2LTE EUR OPEN 23", "samsung,EXYNOS9820";
+diff --git a/arch/arm64/boot/dts/samsung/exynos9820-beyond2lte_eur_open_24.dts b/arch/arm64/boot/dts/samsung/exynos9820-beyond2lte_eur_open_24.dts
+index 92a251d44297..f0c2610019b3 100644
+--- a/arch/arm64/boot/dts/samsung/exynos9820-beyond2lte_eur_open_24.dts
++++ b/arch/arm64/boot/dts/samsung/exynos9820-beyond2lte_eur_open_24.dts
+@@ -22,7 +22,6 @@
+ #include "exynos9820-beyond2lte_fingerprint_00.dtsi"
+ #include "exynos9820-beyond2lte_eur_open_gpio_04.dtsi"
+ #include "exynos9820-beyond2lte_optics-r03.dtsi"
+-#include "exynos9820-mali_rev2.dtsi"
+ 
+ / {
+ 	compatible = "samsung,BEYOND2LTE EUR OPEN 24", "samsung,EXYNOS9820";
+diff --git a/arch/arm64/boot/dts/samsung/exynos9820-beyond2lte_eur_open_25.dts b/arch/arm64/boot/dts/samsung/exynos9820-beyond2lte_eur_open_25.dts
+index 0c12be4557f5..f1db5f02260b 100644
+--- a/arch/arm64/boot/dts/samsung/exynos9820-beyond2lte_eur_open_25.dts
++++ b/arch/arm64/boot/dts/samsung/exynos9820-beyond2lte_eur_open_25.dts
+@@ -22,7 +22,6 @@
+ #include "exynos9820-beyond2lte_fingerprint_00.dtsi"
+ #include "exynos9820-beyond2lte_eur_open_gpio_04.dtsi"
+ #include "exynos9820-beyond2lte_optics-r03.dtsi"
+-#include "exynos9820-mali_rev2.dtsi"
+ 
+ / {
+ 	compatible = "samsung,BEYOND2LTE EUR OPEN 25", "samsung,EXYNOS9820";
+diff --git a/arch/arm64/boot/dts/samsung/exynos9820-beyond2lte_eur_open_26.dts b/arch/arm64/boot/dts/samsung/exynos9820-beyond2lte_eur_open_26.dts
+index a3210742eb59..6b45e299ca3d 100644
+--- a/arch/arm64/boot/dts/samsung/exynos9820-beyond2lte_eur_open_26.dts
++++ b/arch/arm64/boot/dts/samsung/exynos9820-beyond2lte_eur_open_26.dts
+@@ -22,7 +22,6 @@
+ #include "exynos9820-beyond2lte_fingerprint_00.dtsi"
+ #include "exynos9820-beyond2lte_eur_open_gpio_07.dtsi"
+ #include "exynos9820-beyond2lte_optics-r03.dtsi"
+-#include "exynos9820-mali_rev2.dtsi"
+ 
+ / {
+ 	compatible = "samsung,BEYOND2LTE EUR OPEN 26", "samsung,EXYNOS9820";
+diff --git a/arch/arm64/boot/dts/samsung/exynos9820-beyondx_eur_open_00.dts b/arch/arm64/boot/dts/samsung/exynos9820-beyondx_eur_open_00.dts
+index b47bdec842ef..7438077623df 100644
+--- a/arch/arm64/boot/dts/samsung/exynos9820-beyondx_eur_open_00.dts
++++ b/arch/arm64/boot/dts/samsung/exynos9820-beyondx_eur_open_00.dts
+@@ -23,7 +23,6 @@
+ #include "exynos9820-beyondx_eur_open_gpio_00.dtsi"
+ #include "exynos9820-beyondlte_kor-tdmb-00.dtsi"
+ #include "exynos9820-beyondx_optics-r00.dtsi"
+-#include "exynos9820-mali.dtsi"
+ 
+ / {
+ 	compatible = "samsung,BEYONDX EUR OPEN 00", "samsung,EXYNOS9820";
+diff --git a/arch/arm64/boot/dts/samsung/exynos9820-beyondx_eur_open_01.dts b/arch/arm64/boot/dts/samsung/exynos9820-beyondx_eur_open_01.dts
+index b6f0c2651ee1..33a79b94e47f 100644
+--- a/arch/arm64/boot/dts/samsung/exynos9820-beyondx_eur_open_01.dts
++++ b/arch/arm64/boot/dts/samsung/exynos9820-beyondx_eur_open_01.dts
+@@ -23,7 +23,6 @@
+ #include "exynos9820-beyondx_eur_open_gpio_00.dtsi"
+ #include "exynos9820-beyondlte_kor-tdmb-00.dtsi"
+ #include "exynos9820-beyondx_optics-r00.dtsi"
+-#include "exynos9820-mali.dtsi"
+ 
+ / {
+ 	compatible = "samsung,BEYONDX EUR OPEN 01", "samsung,EXYNOS9820";
+diff --git a/arch/arm64/boot/dts/samsung/exynos9820-beyondx_eur_open_02.dts b/arch/arm64/boot/dts/samsung/exynos9820-beyondx_eur_open_02.dts
+index 9c68042caff1..b26bab031f6a 100644
+--- a/arch/arm64/boot/dts/samsung/exynos9820-beyondx_eur_open_02.dts
++++ b/arch/arm64/boot/dts/samsung/exynos9820-beyondx_eur_open_02.dts
+@@ -23,7 +23,6 @@
+ #include "exynos9820-beyondx_eur_open_gpio_00.dtsi"
+ #include "exynos9820-beyondlte_kor-tdmb-19.dtsi"
+ #include "exynos9820-beyondx_optics-r00.dtsi"
+-#include "exynos9820-mali.dtsi"
+ 
+ / {
+ 	compatible = "samsung,BEYONDX EUR OPEN 02", "samsung,EXYNOS9820";
+diff --git a/arch/arm64/boot/dts/samsung/exynos9820-beyondx_eur_open_03.dts b/arch/arm64/boot/dts/samsung/exynos9820-beyondx_eur_open_03.dts
+index 1f20431cfb1c..682629074ba4 100644
+--- a/arch/arm64/boot/dts/samsung/exynos9820-beyondx_eur_open_03.dts
++++ b/arch/arm64/boot/dts/samsung/exynos9820-beyondx_eur_open_03.dts
+@@ -24,7 +24,6 @@
+ #include "exynos9820-beyondx_eur_open_gpio_00.dtsi"
+ #include "exynos9820-beyondlte_kor-tdmb-19.dtsi"
+ #include "exynos9820-beyondx_optics-r00.dtsi"
+-#include "exynos9820-mali.dtsi"
+ 
+ / {
+ 	compatible = "samsung,BEYONDX EUR OPEN 03", "samsung,EXYNOS9820";
+diff --git a/arch/arm64/boot/dts/samsung/exynos9820-beyondx_eur_open_04.dts b/arch/arm64/boot/dts/samsung/exynos9820-beyondx_eur_open_04.dts
+index 2a160b39d0a7..ca0f2d3a407e 100644
+--- a/arch/arm64/boot/dts/samsung/exynos9820-beyondx_eur_open_04.dts
++++ b/arch/arm64/boot/dts/samsung/exynos9820-beyondx_eur_open_04.dts
+@@ -24,7 +24,6 @@
+ #include "exynos9820-beyondx_eur_open_gpio_00.dtsi"
+ #include "exynos9820-beyondlte_kor-tdmb-19.dtsi"
+ #include "exynos9820-beyondx_optics-r00.dtsi"
+-#include "exynos9820-mali.dtsi"
+ 
+ / {
+ 	compatible = "samsung,BEYONDX EUR OPEN 04", "samsung,EXYNOS9820";
+diff --git a/arch/arm64/boot/dts/samsung/exynos9820-beyondx_eur_open_05.dts b/arch/arm64/boot/dts/samsung/exynos9820-beyondx_eur_open_05.dts
+index 1e2b2541a8f8..ad0525815172 100644
+--- a/arch/arm64/boot/dts/samsung/exynos9820-beyondx_eur_open_05.dts
++++ b/arch/arm64/boot/dts/samsung/exynos9820-beyondx_eur_open_05.dts
+@@ -24,7 +24,6 @@
+ #include "exynos9820-beyondx_eur_open_gpio_00.dtsi"
+ #include "exynos9820-beyondlte_kor-tdmb-19.dtsi"
+ #include "exynos9820-beyondx_optics-r00.dtsi"
+-#include "exynos9820-mali.dtsi"
+ 
+ / {
+ 	compatible = "samsung,BEYONDX EUR OPEN 05", "samsung,EXYNOS9820";
+diff --git a/arch/arm64/boot/dts/samsung/exynos9820-beyondx_eur_open_06.dts b/arch/arm64/boot/dts/samsung/exynos9820-beyondx_eur_open_06.dts
+index 0ac4d778656f..2d29fb472015 100644
+--- a/arch/arm64/boot/dts/samsung/exynos9820-beyondx_eur_open_06.dts
++++ b/arch/arm64/boot/dts/samsung/exynos9820-beyondx_eur_open_06.dts
+@@ -24,7 +24,6 @@
+ #include "exynos9820-beyondx_eur_open_gpio_00.dtsi"
+ #include "exynos9820-beyondlte_kor-tdmb-19.dtsi"
+ #include "exynos9820-beyondx_optics-r00.dtsi"
+-#include "exynos9820-mali.dtsi"
+ 
+ / {
+ 	compatible = "samsung,BEYONDX EUR OPEN 06", "samsung,EXYNOS9820";
+diff --git a/arch/arm64/boot/dts/samsung/exynos9820-beyondx_eur_open_07.dts b/arch/arm64/boot/dts/samsung/exynos9820-beyondx_eur_open_07.dts
+index d118a9ce8f06..c1163e37dde9 100644
+--- a/arch/arm64/boot/dts/samsung/exynos9820-beyondx_eur_open_07.dts
++++ b/arch/arm64/boot/dts/samsung/exynos9820-beyondx_eur_open_07.dts
+@@ -24,7 +24,6 @@
+ #include "exynos9820-beyondx_eur_open_gpio_00.dtsi"
+ #include "exynos9820-beyondlte_kor-tdmb-19.dtsi"
+ #include "exynos9820-beyondx_optics-r00.dtsi"
+-#include "exynos9820-mali.dtsi"
+ 
+ / {
+ 	compatible = "samsung,BEYONDX EUR OPEN 07", "samsung,EXYNOS9820";
+diff --git a/arch/arm64/boot/dts/samsung/exynos9820-beyondx_eur_open_08.dts b/arch/arm64/boot/dts/samsung/exynos9820-beyondx_eur_open_08.dts
+index 5a68f59ddbe3..0cb0fa5686d9 100644
+--- a/arch/arm64/boot/dts/samsung/exynos9820-beyondx_eur_open_08.dts
++++ b/arch/arm64/boot/dts/samsung/exynos9820-beyondx_eur_open_08.dts
+@@ -24,7 +24,6 @@
+ #include "exynos9820-beyondx_eur_open_gpio_00.dtsi"
+ #include "exynos9820-beyondlte_kor-tdmb-19.dtsi"
+ #include "exynos9820-beyondx_optics-r00.dtsi"
+-#include "exynos9820-mali.dtsi"
+ 
+ / {
+ 	compatible = "samsung,BEYONDX EUR OPEN 08", "samsung,EXYNOS9820";
+diff --git a/arch/arm64/boot/dts/samsung/exynos9820-mali.dtsi b/arch/arm64/boot/dts/samsung/exynos9820-mali.dtsi
+index f1d2b3d5a324..79be90682a9b 100644
+--- a/arch/arm64/boot/dts/samsung/exynos9820-mali.dtsi
++++ b/arch/arm64/boot/dts/samsung/exynos9820-mali.dtsi
+@@ -11,11 +11,20 @@
+ 
+ &mali {
+ 	interactive_info = <260000 94 0>;
+-	#include "../exynos/exynos9820-mali_tables.dtsi"
+-	gpu_heavy_compute_cpu0_min_clock = <1456000>;
+-	gpu_heavy_compute_vk_cpu0_min_clock = <1456000>;
+-	gpu_weight_table_idx_0 = <0>;
+-	gpu_weight_table_idx_1 = <0>;
++	gpu_dvfs_table_size = <9 8>; /*<row col>*/
++	/*  8 columns      freq  down   up  stay  mif    little  middle   big  */
++	gpu_dvfs_table = <  702000    78  100   9  2093000 1456000       0 1820000
++		                650000    78   98   5  2093000 1456000       0 2080000
++		                572000    78   98   5  1794000       0       0       0
++		                433000    78   95   1  1352000       0       0       0
++		                377000    78   90   1  1352000       0       0       0
++		                325000    78   85   1  1014000       0       0       0
++		                260000    78   85   1   676000       0       0       0
++		                200000    78   85   1   676000       0       0       0
++		                156000     0   85   1   676000       0       0       0 >;
++	gpu_max_clock = <702000>;
++	gpu_max_clock_limit = <702000>;
++	gpu_min_clock = <156000>;
+ 	gpu_dvfs_start_clock = <260000>;
+ 	gpu_dvfs_bl_config_clock = <156000>;
+ };
+diff --git a/arch/arm64/boot/dts/samsung/exynos9820-mali_rev2.dtsi b/arch/arm64/boot/dts/samsung/exynos9820-mali_rev2.dtsi
+index f1d2b3d5a324..69f5d4c68008 100644
+--- a/arch/arm64/boot/dts/samsung/exynos9820-mali_rev2.dtsi
++++ b/arch/arm64/boot/dts/samsung/exynos9820-mali_rev2.dtsi
+@@ -11,11 +11,20 @@
+ 
+ &mali {
+ 	interactive_info = <260000 94 0>;
+-	#include "../exynos/exynos9820-mali_tables.dtsi"
+-	gpu_heavy_compute_cpu0_min_clock = <1456000>;
+-	gpu_heavy_compute_vk_cpu0_min_clock = <1456000>;
+-	gpu_weight_table_idx_0 = <0>;
+-	gpu_weight_table_idx_1 = <0>;
++	gpu_dvfs_table_size = <9 8>; /*<row col>*/
++	/*  8 columns      freq  down   up  stay  mif    little  middle   big  */
++	gpu_dvfs_table = <  754000    78  100   9  2093000 1456000       0 1820000
++		                650000    78   98   5  2093000 1456000       0 2080000
++		                572000    78   98   5  1794000       0       0       0
++		                433000    78   95   1  1352000       0       0       0
++		                377000    78   90   1  1352000       0       0       0
++		                325000    78   85   1  1014000       0       0       0
++		                260000    78   85   1   676000       0       0       0
++		                200000    78   85   1   676000       0       0       0
++		                156000     0   85   1   676000       0       0       0 >;
++	gpu_max_clock = <754000>;
++	gpu_max_clock_limit = <754000>;
++	gpu_min_clock = <156000>;
+ 	gpu_dvfs_start_clock = <260000>;
+ 	gpu_dvfs_bl_config_clock = <156000>;
+ };
+diff --git a/build.sh b/build.sh
+index 3fdd54590547..e22058f963e5 100755
+--- a/build.sh
++++ b/build.sh
+@@ -147,8 +147,8 @@ write_cal()
+ PY
+ }
+ 
+-DEFAULT_GPU_MAX_BEYOND=702
+-DEFAULT_GPU_MAX_D=754
++DEFAULT_GPU_MAX_BEYOND=  # 오버클럭 커밋 되돌림: GPU 테이블 적용 안 함, dts 원본 사용
++DEFAULT_GPU_MAX_D=
+ 
+ while [[ $# -gt 0 ]]; do
+     case "$1" in
+diff --git a/drivers/cpufreq/exynos-acme.c b/drivers/cpufreq/exynos-acme.c
+index 174c65db4cf1..54db1c355612 100644
+--- a/drivers/cpufreq/exynos-acme.c
++++ b/drivers/cpufreq/exynos-acme.c
+@@ -987,8 +987,6 @@ __ATTR(freqvar_idlelatency, S_IRUGO | S_IWUSR,
+ 		show_freqvar_idlelatency, store_freqvar_idlelatency);
+ 
+ 
+-static int cpu_undervolt = 35000;
+-
+ /*********************************************************************
+  *                  INITIALIZE EXYNOS CPUFREQ DRIVER                 *
+  *********************************************************************/
+@@ -1029,38 +1027,11 @@ static void print_domain_info(struct exynos_cpufreq_domain *domain)
+ 	}
+ }
+ 
+-static ssize_t store_cpu_table_undervolt(struct kobject *kobj,
+-                                       struct kobj_attribute *attr,
+-                                       const char *buf, size_t count)
+-{
+-       int input;
+-
+-       if (!sscanf(buf, "%8d", &input))
+-               return -EINVAL;
+-
+-       cpu_undervolt = input;
+-
+-       return count;
+-}
+-
+-static ssize_t show_cpu_table_undervolt(struct kobject *kobj,
+-                                       struct kobj_attribute *attr,
+-                                       char *buf)
+-{
+-       return snprintf(buf, 10, "%d\n", cpu_undervolt);
+-}
+-
+-static struct kobj_attribute cpu_table_undervolt =
+-__ATTR(cpu_table_undervolt, 0644,
+-       show_cpu_table_undervolt, store_cpu_table_undervolt);
+-
+ static __init void init_sysfs(void)
+ {
+ 	if (sysfs_create_file(power_kobj, &freqvar_idlelatency.attr))
+ 		pr_err("failed to create freqvar_idlelatency node\n");
+ 
+-       if (sysfs_create_file(power_kobj, &cpu_table_undervolt.attr))
+-               pr_err("failed to create cpu_table_undervolt node\n");
+ }
+ 
+ static __init int init_table(struct exynos_cpufreq_domain *domain)
+@@ -1094,9 +1065,6 @@ static __init int init_table(struct exynos_cpufreq_domain *domain)
+ 	for (index = 0; index < domain->table_size; index++) {
+ 		domain->freq_table[index].driver_data = index;
+ 
+-               /* Undervolt with uV value */
+-               volt_table[index] -= cpu_undervolt;
+-
+ 		if (table[index] > domain->max_freq)
+ 			domain->freq_table[index].frequency = CPUFREQ_ENTRY_INVALID;
+ 		else if (table[index] < domain->min_freq)
+@@ -1338,91 +1306,6 @@ static int init_dm(struct exynos_cpufreq_domain *domain,
+ 	return register_exynos_dm_freq_scaler(domain->dm_type, dm_scaler);
+ }
+ 
+-static unsigned long arg_cpu_min_cl0 = 130000;
+-
+-static int __init cpufreq_read_cpu_min_cl0(char *cpu_min_cl0)
+-{
+-       unsigned long ui_khz;
+-       int ret;
+-
+-       ret = kstrtoul(cpu_min_cl0, 0, &ui_khz);
+-       if (ret)
+-               return -EINVAL;
+-
+-       arg_cpu_min_cl0 = ui_khz;
+-       pr_info("cpu_min_cl0=%lu\n", arg_cpu_min_cl0);
+-       return ret;
+-}
+-__setup("cpu_min_cl0=", cpufreq_read_cpu_min_cl0);
+-
+-static unsigned long arg_cpu_min_cl1 = 377000;
+-
+-static int __init cpufreq_read_cpu_min_cl1(char *cpu_min_cl1)
+-{
+-       unsigned long ui_khz;
+-       int ret;
+-
+-       ret = kstrtoul(cpu_min_cl1, 0, &ui_khz);
+-       if (ret)
+-               return -EINVAL;
+-
+-       arg_cpu_min_cl1 = ui_khz;
+-       pr_info("cpu_min_cl1=%lu\n", arg_cpu_min_cl1);
+-       return ret;
+-}
+-__setup("cpu_min_cl1=", cpufreq_read_cpu_min_cl1);
+-
+-unsigned long arg_cpu_max_cl0 = 2106000;
+-
+-static int __init cpufreq_read_cpu_max_cl0(char *cpu_max_cl0)
+-{
+-       unsigned long ui_khz;
+-       int ret;
+-
+-       ret = kstrtoul(cpu_max_cl0, 0, &ui_khz);
+-       if (ret)
+-               return -EINVAL;
+-
+-       arg_cpu_max_cl0 = ui_khz;
+-       pr_info("cpu_max_cl0=%lu\n", arg_cpu_max_cl0);
+-       return ret;
+-}
+-__setup("cpu_max_cl0=", cpufreq_read_cpu_max_cl0);
+-
+-unsigned long arg_cpu_max_cl1 = 2400000;
+-
+-static int __init cpufreq_read_cpu_max_cl1(char *cpu_max_cl1)
+-{
+-       unsigned long ui_khz;
+-       int ret;
+-
+-       ret = kstrtoul(cpu_max_cl1, 0, &ui_khz);
+-       if (ret)
+-               return -EINVAL;
+-
+-       arg_cpu_max_cl1 = ui_khz;
+-       pr_info("cpu_max_cl1=%lu\n", arg_cpu_max_cl1);
+-       return ret;
+-}
+-__setup("cpu_max_cl1=", cpufreq_read_cpu_max_cl1);
+-
+-unsigned long arg_cpu_max_cl2 = 3016000;
+-
+-static int __init cpufreq_read_cpu_max_cl2(char *cpu_max_cl2)
+-{
+-       unsigned long ui_khz;
+-       int ret;
+-
+-       ret = kstrtoul(cpu_max_cl2, 0, &ui_khz);
+-       if (ret)
+-               return -EINVAL;
+-
+-       arg_cpu_max_cl2 = ui_khz;
+-       pr_info("cpu_max_cl2=%lu\n", arg_cpu_max_cl2);
+-       return ret;
+-}
+-__setup("cpu_max_cl2=", cpufreq_read_cpu_max_cl2);
+-
+ static __init int init_domain(struct exynos_cpufreq_domain *domain,
+ 					struct device_node *dn)
+ {
+@@ -1446,16 +1329,6 @@ static __init int init_domain(struct exynos_cpufreq_domain *domain,
+ 	if (!of_property_read_u32(dn, "min-freq", &val))
+ 		domain->min_freq = max(domain->min_freq, val);
+ 
+-       if (domain->id == 0) {
+-               domain->max_freq = arg_cpu_max_cl0;
+-               domain->min_freq = arg_cpu_min_cl0;
+-       } else if (domain->id == 1) {
+-               domain->max_freq = arg_cpu_max_cl1;
+-               domain->min_freq = arg_cpu_min_cl1;
+-       } else if (domain->id == 2) {
+-               domain->max_freq = arg_cpu_max_cl2;
+-       }
+-
+ 	/* If this domain has boost freq, change max */
+ 	val = exynos_pstate_get_boost_freq(cpumask_first(&domain->cpus));
+ 	if (val > domain->max_freq)
+diff --git a/drivers/cpufreq/exynos-acme.h b/drivers/cpufreq/exynos-acme.h
+index d606774ba0b4..7b86844ac270 100644
+--- a/drivers/cpufreq/exynos-acme.h
++++ b/drivers/cpufreq/exynos-acme.h
+@@ -109,7 +109,7 @@ extern int exynos_cpufreq_domain_count(void);
+  * the time it takes on this CPU to switch between
+  * two frequencies in nanoseconds
+  */
+-#define TRANSITION_LATENCY	2000000
++#define TRANSITION_LATENCY	5000000
+ 
+ /*
+  * Exynos CPUFreq API
+diff --git a/drivers/gpu/arm/exynos/backend/gpexbe_clock.c b/drivers/gpu/arm/exynos/backend/gpexbe_clock.c
+index 27823b947098..388c66d0484e 100644
+--- a/drivers/gpu/arm/exynos/backend/gpexbe_clock.c
++++ b/drivers/gpu/arm/exynos/backend/gpexbe_clock.c
+@@ -25,7 +25,6 @@
+ #include <gpexbe_clock.h>
+ #include <gpex_utils.h>
+ #include <gpex_debug.h>
+-#include <gpexbe_pm.h>
+ 
+ struct _clock_backend_info {
+ 	int boot_clock;
+@@ -34,7 +33,6 @@ struct _clock_backend_info {
+ 
+ static struct _clock_backend_info pm_info;
+ static unsigned int cal_id;
+-static int cached_clock;
+ 
+ int gpexbe_clock_get_level_num(void)
+ {
+@@ -80,8 +78,7 @@ int gpexbe_clock_set_rate(int clk)
+ 	gpex_debug_record_prev_data(HIST_CLOCK, gpexbe_clock_get_rate());
+ 
+ 	ret = cal_dfs_set_rate(cal_id, clk);
+-	if (!ret)
+-		cached_clock = clk;
++
+ 	gpex_debug_record_time(HIST_CLOCK);
+ 	gpex_debug_record_code(HIST_CLOCK, ret);
+ 	gpex_debug_record_new_data(HIST_CLOCK, clk);
+@@ -94,17 +91,7 @@ int gpexbe_clock_set_rate(int clk)
+ 
+ int gpexbe_clock_get_rate(void)
+ {
+-	int rate;
+-
+-	if (gpexbe_pm_get_status())
+-		rate = cal_dfs_get_rate(cal_id);
+-	else
+-		rate = cached_clock;
+-	
+-	if (!rate)
+-		rate = cached_clock;
+-
+-	return rate;
++	return cal_dfs_get_rate(cal_id);
+ }
+ 
+ int gpexbe_clock_init(void)
+@@ -117,7 +104,6 @@ int gpexbe_clock_init(void)
+ 	}
+ 
+ 	pm_info.boot_clock = cal_dfs_get_boot_freq(cal_id);
+-	cached_clock = pm_info.boot_clock;
+ 	pm_info.max_clock_limit = (int)cal_dfs_get_max_freq(cal_id);
+ 
+ 	gpex_utils_get_exynos_context()->pm_info = &pm_info;
+diff --git a/drivers/gpu/arm/exynos/frontend/gpex_clock.c b/drivers/gpu/arm/exynos/frontend/gpex_clock.c
+index b3753dbefa9e..a3caf261eb99 100644
+--- a/drivers/gpu/arm/exynos/frontend/gpex_clock.c
++++ b/drivers/gpu/arm/exynos/frontend/gpex_clock.c
+@@ -82,7 +82,6 @@ static int gpex_clock_update_config_data_from_dt(void)
+ 	struct freq_volt *fv_array;
+ 	int asv_lv_num;
+ 	int i, j;
+-	gpu_clock_info temp;
+ 
+ 	clk_info.gpu_max_clock = gpexbe_devicetree_get_int(gpu_max_clock);
+ 	clk_info.gpu_min_clock = gpexbe_devicetree_get_int(gpu_min_clock);
+@@ -120,15 +119,6 @@ static int gpex_clock_update_config_data_from_dt(void)
+ 
+ 	kfree(fv_array);
+ 
+-	if (clk_info.table_size > 1 &&
+-	    clk_info.table[0].clock < clk_info.table[clk_info.table_size - 1].clock) {
+-		for (i = 0; i < clk_info.table_size / 2; i++) {
+-			temp = clk_info.table[i];
+-			clk_info.table[i] = clk_info.table[clk_info.table_size - 1 - i];
+-			clk_info.table[clk_info.table_size - 1 - i] = temp;
+-		}
+-	}
+-
+ 	return 0;
+ }
+ 
+@@ -409,7 +399,8 @@ int gpex_clock_set(int clk)
+ 
+ 	mutex_unlock(&clk_info.clock_lock);
+ 
+-	(void)prev_clk;
++	GPU_LOG(MALI_EXYNOS_DEBUG, "clk[%d -> %d]\n", prev_clk, target_clk);
++
+ 	return ret;
+ }
+ 
+diff --git a/drivers/gpu/arm/exynos/frontend/gpex_clock_sysfs.c b/drivers/gpu/arm/exynos/frontend/gpex_clock_sysfs.c
+index 6228947de2f6..34d06856ac57 100644
+--- a/drivers/gpu/arm/exynos/frontend/gpex_clock_sysfs.c
++++ b/drivers/gpu/arm/exynos/frontend/gpex_clock_sysfs.c
+@@ -69,7 +69,6 @@ GPEX_STATIC ssize_t set_clock(const char *buf, size_t count)
+ 	return count;
+ }
+ CREATE_SYSFS_DEVICE_WRITE_FUNCTION(set_clock)
+-CREATE_SYSFS_KOBJECT_WRITE_FUNCTION(set_clock)
+ 
+ GPEX_STATIC int gpu_get_asv_table(char *buf, size_t buf_size)
+ {
+diff --git a/drivers/soc/samsung/cal-if/acpm_dvfs.c b/drivers/soc/samsung/cal-if/acpm_dvfs.c
+index 50e7f4060dea..6d7e899aca87 100644
+--- a/drivers/soc/samsung/cal-if/acpm_dvfs.c
++++ b/drivers/soc/samsung/cal-if/acpm_dvfs.c
+@@ -1,8 +1,6 @@
+ #include <linux/types.h>
+ #include <linux/kernel.h>
+ #include <linux/platform_device.h>
+-#include <linux/of.h>
+-#include <linux/of_device.h>
+ #include <linux/pm_qos.h>
+ #include <linux/slab.h>
+ #include <linux/sched/clock.h>
+@@ -260,12 +258,8 @@ static void acpm_dvfs_get_gpu_cold_temp_list(struct device *dev)
+ 		return;
+ 	}
+ 
+-	if (of_property_read_u32_array(node, "gpu_cold_temp_list", acpm_dvfs.gpu_coldtemp,
+-				       proplen)) {
+-		kfree(acpm_dvfs.gpu_coldtemp);
+-		acpm_dvfs.gpu_coldtemp = NULL;
+-		return;
+-	}
++	of_property_read_u32_array(node, "gpu_cold_temp_list",
++					acpm_dvfs.gpu_coldtemp, proplen);
+ 
+ 	acpm_dvfs.gpu_len = proplen;
+ 
+diff --git a/drivers/soc/samsung/cal-if/cal-if.c b/drivers/soc/samsung/cal-if/cal-if.c
+index c3833c1dd771..0113364189f1 100644
+--- a/drivers/soc/samsung/cal-if/cal-if.c
++++ b/drivers/soc/samsung/cal-if/cal-if.c
+@@ -15,7 +15,6 @@
+ #include "ra.h"
+ #include "acpm_dvfs.h"
+ #include "fvmap.h"
+-#include "gpu_dvfs_overrides.h"
+ #include "asv.h"
+ 
+ #include "pmucal_system.h"
+@@ -30,17 +29,6 @@
+ 
+ static DEFINE_SPINLOCK(pmucal_cpu_lock);
+ 
+-static bool cal_is_gpu_dvfs_id(unsigned int id)
+-{
+-	struct vclk *vclk;
+-
+-	vclk = cmucal_get_node(id);
+-	if (!vclk || !vclk->name)
+-		return false;
+-
+-	return !strcmp(vclk->name, "dvfs_g3d");
+-}
+-
+ unsigned int cal_clk_is_enabled(unsigned int id)
+ {
+ 	return 0;
+@@ -48,21 +36,7 @@ unsigned int cal_clk_is_enabled(unsigned int id)
+ 
+ unsigned long cal_dfs_get_max_freq(unsigned int id)
+ {
+-	struct vclk *vclk;
+-	unsigned long highest_override;
+-
+-	if (!cal_is_gpu_dvfs_id(id))
+-		return vclk_get_max_freq(id);
+-
+-	if (!gpu_dvfs_has_overrides())
+-		return vclk_get_max_freq(id);
+-
+-	highest_override = gpu_dvfs_override_highest_rate();
+-	vclk = cmucal_get_node(id);
+-	if (vclk && vclk->lut && highest_override > vclk->max_freq)
+-		vclk->max_freq = highest_override;
+-
+-	return highest_override ? highest_override : vclk_get_max_freq(id);
++	return vclk_get_max_freq(id);
+ }
+ 
+ unsigned long cal_dfs_get_min_freq(unsigned int id)
+@@ -84,28 +58,19 @@ int cal_dfs_set_rate(unsigned int id, unsigned long rate)
+ {
+ 	struct vclk *vclk;
+ 	int ret;
+-	bool use_hiu = false;
+-	bool force_vclk = false;
+-
+-	force_vclk = IS_ACPM_VCLK(id) && cal_is_gpu_dvfs_id(id);
+ 
+-	if (IS_ACPM_VCLK(id) && !force_vclk) {
+-		use_hiu = cal_check_hiu_dvfs_id && cal_check_hiu_dvfs_id(id);
+-		if (use_hiu) {
++	if (IS_ACPM_VCLK(id)) {
++		if (cal_check_hiu_dvfs_id && cal_check_hiu_dvfs_id(id))
+ 			ret = exynos_hiu_set_freq(id, rate);
+-		} else {
++		else
+ 			ret = exynos_acpm_set_rate(GET_IDX(id), rate);
+-		}
+ 		if (!ret) {
+ 			vclk = cmucal_get_node(id);
+-			if (vclk) {
++			if (vclk)
+ 				vclk->vrate = (unsigned int)rate;
+-			}
+ 		}
+ 	} else {
+ 		ret = vclk_set_rate(id, rate);
+-		if (cal_is_gpu_dvfs_id(id))
+-			ret = exynos_acpm_set_rate(GET_IDX(id), rate);
+ 	}
+ 
+ 	return ret;
+@@ -153,69 +118,9 @@ unsigned long cal_dfs_get_rate(unsigned int id)
+ int cal_dfs_get_rate_table(unsigned int id, unsigned long *table)
+ {
+ 	int ret;
+-	struct vclk *vclk;
+-	size_t override_idx;
+-
+-	if (!table) {
+-		return -EINVAL;
+-	}
+ 
+ 	ret = vclk_get_rate_table(id, table);
+ 
+-	if (!cal_is_gpu_dvfs_id(id) || ret <= 0 || !gpu_dvfs_has_overrides())
+-		return ret;
+-
+-	vclk = cmucal_get_node(id);
+-	if (!vclk || !vclk->lut) {
+-		return ret;
+-	}
+-
+-	if (ret > vclk->num_rates) {
+-		ret = vclk->num_rates;
+-	}
+-
+-	for (override_idx = 0; override_idx < gpu_dvfs_override_count(); override_idx++) {
+-		const struct gpu_dvfs_override_entry *entry;
+-		bool found = false;
+-		int insert_idx = vclk->num_rates;
+-		int idx;
+-
+-		entry = gpu_dvfs_override_get(override_idx);
+-		if (!entry) {
+-			continue;
+-		}
+-
+-		for (idx = 0; idx < ret; idx++) {
+-			if (table[idx] == entry->rate_khz) {
+-				found = true;
+-				break;
+-			}
+-		}
+-		if (found) {
+-			continue;
+-		}
+-
+-		for (idx = 0; idx < vclk->num_rates; idx++) {
+-			if (vclk->lut[idx].rate == entry->rate_khz) {
+-				insert_idx = idx;
+-				break;
+-			}
+-			if (insert_idx == vclk->num_rates && vclk->lut[idx].rate < entry->rate_khz)
+-				insert_idx = idx;
+-		}
+-
+-		if (insert_idx > ret)
+-			insert_idx = ret;
+-
+-		if (ret < vclk->num_rates) {
+-			for (idx = ret; idx > insert_idx; idx--)
+-				table[idx] = table[idx - 1];
+-			ret++;
+-		}
+-
+-		table[insert_idx] = entry->rate_khz;
+-	}
+-
+ 	return ret;
+ }
+ 
+@@ -434,100 +339,7 @@ extern int cal_is_lastcore_detecting(unsigned int cpu)
+ 
+ int cal_dfs_get_asv_table(unsigned int id, unsigned int *table)
+ {
+-	int entries;
+-	struct vclk *vclk;
+-	size_t override_count = 0;
+-	size_t override_idx;
+-	struct gpu_override_plan {
+-		const struct gpu_dvfs_override_entry *entry;
+-		int index;
+-	} *plans = NULL;
+-
+-	entries = fvmap_get_voltage_table(id, table);
+-
+-	if (!cal_is_gpu_dvfs_id(id) || entries <= 0 || !gpu_dvfs_has_overrides())
+-		return entries;
+-
+-	vclk = cmucal_get_node(id);
+-	if (!vclk || !vclk->lut)
+-		return entries;
+-
+-	if (entries > vclk->num_rates)
+-		entries = vclk->num_rates;
+-
+-	override_count = gpu_dvfs_override_count();
+-	plans = kcalloc(override_count, sizeof(*plans), GFP_KERNEL);
+-
+-	if (!plans)
+-		return entries;
+-
+-	for (override_idx = 0; override_idx < override_count; override_idx++) {
+-		const struct gpu_dvfs_override_entry *entry;
+-		int idx;
+-
+-		entry = gpu_dvfs_override_get(override_idx);
+-		if (!entry)
+-			continue;
+-
+-		for (idx = 0; idx < vclk->num_rates; idx++) {
+-			if (vclk->lut[idx].rate == entry->rate_khz) {
+-				plans[override_idx].entry = entry;
+-				plans[override_idx].index = idx;
+-				break;
+-			}
+-		}
+-	}
+-
+-	/* sort overrides by target index descending to keep shifts safe */
+-	for (override_idx = 0; override_idx < override_count; override_idx++) {
+-		size_t other;
+-
+-		if (!plans[override_idx].entry)
+-			continue;
+-
+-		for (other = override_idx + 1; other < override_count; other++) {
+-			if (!plans[other].entry)
+-				continue;
+-
+-			if (plans[other].index > plans[override_idx].index) {
+-				struct gpu_override_plan tmp = plans[override_idx];
+-				plans[override_idx] = plans[other];
+-				plans[other] = tmp;
+-			}
+-		}
+-	}
+-
+-	for (override_idx = 0; override_idx < override_count; override_idx++) {
+-		const struct gpu_dvfs_override_entry *entry = plans[override_idx].entry;
+-		int idx = plans[override_idx].index;
+-		int shift;
+-
+-		if (!entry)
+-			continue;
+-
+-		if (idx > entries)
+-			idx = entries;
+-
+-		if (idx >= entries) {
+-			if (entries < vclk->num_rates) {
+-				table[entries] = entry->volt_uv;
+-				entries++;
+-			}
+-			continue;
+-		}
+-
+-		if (entries < vclk->num_rates) {
+-			for (shift = entries; shift > idx; shift--)
+-				table[shift] = table[shift - 1];
+-			entries++;
+-		}
+-
+-		table[idx] = entry->volt_uv;
+-	}
+-
+-	kfree(plans);
+-
+-	return entries;
++	return fvmap_get_voltage_table(id, table);
+ }
+ 
+ void cal_dfs_set_volt_margin(unsigned int id, int volt)
+@@ -536,27 +348,20 @@ void cal_dfs_set_volt_margin(unsigned int id, int volt)
+ 		exynos_acpm_set_volt_margin(id, volt);
+ }
+ 
+-int cal_dfs_get_rate_asv_table(unsigned int id, struct dvfs_rate_volt *table)
++int cal_dfs_get_rate_asv_table(unsigned int id,
++					struct dvfs_rate_volt *table)
+ {
+ 	unsigned long rate[48];
+ 	unsigned int volt[48];
+ 	int num_of_entry;
+-	int asv_entries;
+ 	int idx;
+ 
+ 	num_of_entry = cal_dfs_get_rate_table(id, rate);
+-	if (num_of_entry <= 0) {
++	if (num_of_entry == 0)
+ 		return 0;
+-	}
+-
+-	if (num_of_entry > ARRAY_SIZE(rate)) {
+-		num_of_entry = ARRAY_SIZE(rate);
+-	}
+ 
+-	asv_entries = cal_dfs_get_asv_table(id, volt);
+-	if (asv_entries != num_of_entry) {
++	if (num_of_entry != cal_dfs_get_asv_table(id, volt))
+ 		return 0;
+-	}
+ 
+ 	for (idx = 0; idx < num_of_entry; idx++) {
+ 		table[idx].rate = rate[idx];
+diff --git a/drivers/soc/samsung/cal-if/exynos9810/cmucal-node.c b/drivers/soc/samsung/cal-if/exynos9810/cmucal-node.c
+index e7d6cb550b5d..3a982315a450 100644
+--- a/drivers/soc/samsung/cal-if/exynos9810/cmucal-node.c
++++ b/drivers/soc/samsung/cal-if/exynos9810/cmucal-node.c
+@@ -51,25 +51,9 @@ struct cmucal_pll_table pll_cpucl1_rate_table[] = {
+ };
+ 
+ struct cmucal_pll_table pll_g3d_rate_table[] = {
+-	PLL_RATE_MPS(910000000, 140, 4, 0),
+-	PLL_RATE_MPS(858000000, 132, 4, 0),
+-	PLL_RATE_MPS(806000000, 124, 4, 0),
+-	PLL_RATE_MPS(754000000, 116, 4, 0),
+-	PLL_RATE_MPS(702000000, 108, 4, 0),
+-	PLL_RATE_MPS(676000000, 104, 4, 0),
+-	PLL_RATE_MPS(650000000, 100, 4, 0),
+-
+-	PLL_RATE_MPS(598000000, 184, 4, 1),
+-	PLL_RATE_MPS(572000000, 176, 4, 1),
+-	PLL_RATE_MPS(432250000, 133, 4, 1),
+-	PLL_RATE_MPS(377000000, 116, 4, 1),
+-	PLL_RATE_MPS(325000000, 100, 4, 1),
+-
+-	PLL_RATE_MPS(260000000, 160, 4, 2),
+-	PLL_RATE_MPS(199875000, 123, 4, 2),
+-	PLL_RATE_MPS(156000000, 96, 4, 2),
+-
+-	PLL_RATE_MPS(99937000, 123, 4, 3),
++	PLL_RATE_MPS(860000000, 430, 13, 0),
++	PLL_RATE_MPS(320000000, 320, 13, 1),
++	PLL_RATE_MPS(650000000, 175, 7, 0),
+ };
+ 
+ struct cmucal_pll_table pll_mif_rate_table[] = {
+diff --git a/drivers/soc/samsung/cal-if/exynos9820/cmucal-node.c b/drivers/soc/samsung/cal-if/exynos9820/cmucal-node.c
+index 4c8ba85ca2d3..b110b58180f6 100644
+--- a/drivers/soc/samsung/cal-if/exynos9820/cmucal-node.c
++++ b/drivers/soc/samsung/cal-if/exynos9820/cmucal-node.c
+@@ -56,28 +56,10 @@ struct cmucal_pll_table apll_shared1_rate_table[] = {
+ };
+ 
+ struct cmucal_pll_table pll_g3d_rate_table[] = {
+-	PLL_RATE_MPS(1144000000, 176, 4, 0),
+-	PLL_RATE_MPS(1118000000, 172, 4, 0),
+-	PLL_RATE_MPS(1092000000, 168, 4, 0),
+-	PLL_RATE_MPS(1066000000, 164, 4, 0),
+-	PLL_RATE_MPS(1014000000, 156, 4, 0),
+-	PLL_RATE_MPS(962000000, 148, 4, 0),
+-	PLL_RATE_MPS(910000000, 140, 4, 0),
+-	PLL_RATE_MPS(858000000, 132, 4, 0),
+-	PLL_RATE_MPS(806000000, 124, 4, 0),
+-	PLL_RATE_MPS(754000000, 116, 4, 0),
+-	PLL_RATE_MPS(702000000, 108, 4, 0),
+-	PLL_RATE_MPS(676000000, 104, 4, 0),
+-	PLL_RATE_MPS(650000000, 100, 4, 0),
+-	PLL_RATE_MPS(598000000, 184, 4, 1),
+-	PLL_RATE_MPS(572000000, 176, 4, 1),
+-	PLL_RATE_MPS(432250000, 133, 4, 1),
+-	PLL_RATE_MPS(377000000, 116, 4, 1),
+-	PLL_RATE_MPS(325000000, 100, 4, 1),
+-	PLL_RATE_MPS(260000000, 160, 4, 2),
+-	PLL_RATE_MPS(199875000, 123, 4, 2),
+-	PLL_RATE_MPS(156000000, 96, 4, 2),
+-	PLL_RATE_MPS(99937000, 123, 4, 3),
++	PLL_RATE_MPS(245760000, 430, 13, 0),
++	PLL_RATE_MPS(650000000, 100, 1, 2),
++	PLL_RATE_MPS(320000000, 160, 13, 0),
++	PLL_RATE_MPS(160000000, 80, 13, 0),
+ };
+ 
+ struct cmucal_pll_table apll_shared0_rate_table[] = {
+diff --git a/drivers/soc/samsung/cal-if/exynos9820_evt0/cmucal-node.c b/drivers/soc/samsung/cal-if/exynos9820_evt0/cmucal-node.c
+index 08aebe46292e..f7584c5203d5 100644
+--- a/drivers/soc/samsung/cal-if/exynos9820_evt0/cmucal-node.c
++++ b/drivers/soc/samsung/cal-if/exynos9820_evt0/cmucal-node.c
+@@ -40,28 +40,10 @@ struct cmucal_pll_table dpll_shared1_rate_table[] = {
+ };
+ 
+ struct cmucal_pll_table pll_g3d_rate_table[] = {
+-	PLL_RATE_MPS(1144000000, 176, 4, 0),
+-	PLL_RATE_MPS(1118000000, 172, 4, 0),
+-	PLL_RATE_MPS(1092000000, 168, 4, 0),
+-	PLL_RATE_MPS(1066000000, 164, 4, 0),
+-	PLL_RATE_MPS(1014000000, 156, 4, 0),
+-	PLL_RATE_MPS(962000000, 148, 4, 0),
+-	PLL_RATE_MPS(910000000, 140, 4, 0),
+-	PLL_RATE_MPS(858000000, 132, 4, 0),
+-	PLL_RATE_MPS(806000000, 124, 4, 0),
+-	PLL_RATE_MPS(754000000, 116, 4, 0),
+-	PLL_RATE_MPS(702000000, 108, 4, 0),
+-	PLL_RATE_MPS(676000000, 104, 4, 0),
+-	PLL_RATE_MPS(650000000, 100, 4, 0),
+-	PLL_RATE_MPS(598000000, 184, 4, 1),
+-	PLL_RATE_MPS(572000000, 176, 4, 1),
+-	PLL_RATE_MPS(432250000, 133, 4, 1),
+-	PLL_RATE_MPS(377000000, 116, 4, 1),
+-	PLL_RATE_MPS(325000000, 100, 4, 1),
+-	PLL_RATE_MPS(260000000, 160, 4, 2),
+-	PLL_RATE_MPS(199875000, 123, 4, 2),
+-	PLL_RATE_MPS(156000000, 96, 4, 2),
+-	PLL_RATE_MPS(99937000, 123, 4, 3),
++	PLL_RATE_MPS(245760000, 430, 13, 0),
++	PLL_RATE_MPS(650000000, 100, 1, 2),
++	PLL_RATE_MPS(320000000, 160, 13, 0),
++	PLL_RATE_MPS(160000000, 80, 13, 0),
+ };
+ 
+ struct cmucal_pll_table pll_cpucl0_rate_table[] = {
+@@ -2740,3 +2722,4 @@ struct cmucal_clk_fixed_factor cmucal_fixed_factor_list[] = {
+ 	FIXEDFACTOR(CLK_MIF3_BUSD, CLKMUX_MIF3_DDRPHY2X, 3, CLK_CON_DIV_CLK_MIF3_BUSD_ENABLE_AUTOMATIC_CLKGATING),
+ 	FIXEDFACTOR(CLK_MIF_BUSD_S2D, CLKCMU_MIF_DDRPHY2X_S2D, 3, CLK_CON_DIV_CLK_MIF_BUSD_S2D_ENABLE_AUTOMATIC_CLKGATING),
+ };
++
+diff --git a/drivers/soc/samsung/cal-if/fvmap.c b/drivers/soc/samsung/cal-if/fvmap.c
+index 3c401fe131ef..4d8caae0d030 100644
+--- a/drivers/soc/samsung/cal-if/fvmap.c
++++ b/drivers/soc/samsung/cal-if/fvmap.c
+@@ -2,8 +2,6 @@
+ #include <linux/kernel.h>
+ #include <linux/slab.h>
+ #include <linux/io.h>
+-#include <linux/errno.h>
+-#include <linux/string.h>
+ #include <linux/debugfs.h>
+ #include <linux/uaccess.h>
+ #include <linux/kobject.h>
+@@ -12,7 +10,6 @@
+ #include "fvmap.h"
+ #include "cmucal.h"
+ #include "vclk.h"
+-#include "g3d_dvfs_table.h"
+ #include "ra.h"
+ 
+ #define FVMAP_SIZE		(SZ_8K)
+@@ -25,12 +22,6 @@ static int init_margin_table[MAX_MARGIN_ID];
+ static int volt_offset_percent = 0;
+ static int percent_margin_table[MAX_MARGIN_ID];
+ 
+-static const struct rate_volt g3d_manual_ratevolt[];
+-static size_t g3d_manual_lv_count(void);
+-static int patch_tables(volatile struct fvmap_header *hdr, const struct rate_volt_header *old_rv,
+-			const struct dvfs_table *old_param, struct rate_volt_header *new_rv,
+-			struct dvfs_table *new_param, struct vclk *vclk, size_t old_lv);
+-
+ static int __init get_mif_volt(char *str)
+ {
+ 	int volt;
+@@ -410,8 +401,6 @@ static void fvmap_copy_from_sram(void __iomem *map_base, void __iomem *sram_base
+ 	unsigned int blk_idx, param_idx;
+ 	int size, margin;
+ 	int i, j, k;
+-	bool is_g3d;
+-	size_t old_lv;
+ 
+ 	fvmap_header = map_base;
+ 	header = sram_base;
+@@ -441,20 +430,15 @@ static void fvmap_copy_from_sram(void __iomem *map_base, void __iomem *sram_base
+ 		vclk = cmucal_get_node(ACPM_VCLK_TYPE | i);
+ 		if (vclk == NULL)
+ 			continue;
+-
+-		is_g3d = !strcmp(vclk->name, "dvfs_g3d");
+-		old_lv = fvmap_header[i].num_of_lv;
+-		if (is_g3d)
+-			fvmap_header[i].num_of_lv = g3d_manual_lv_count();
+-
+-		pr_info("dvfs_type : %s - id : %x\n", vclk->name, fvmap_header[i].dvfs_type);
++		pr_info("dvfs_type : %s - id : %x\n",
++			vclk->name, fvmap_header[i].dvfs_type);
+ 		pr_info("  num_of_lv      : %d\n", fvmap_header[i].num_of_lv);
+ 		pr_info("  num_of_members : %d\n", fvmap_header[i].num_of_members);
+ 
+ 		old = sram_base + fvmap_header[i].o_ratevolt;
+ 		new = map_base + fvmap_header[i].o_ratevolt;
+ 
+-		check_percent_margin(old, old_lv);
++		check_percent_margin(old, fvmap_header[i].num_of_lv);
+ 
+ 		margin = init_margin_table[vclk->margin_id];
+ 		if (margin)
+@@ -467,19 +451,17 @@ static void fvmap_copy_from_sram(void __iomem *map_base, void __iomem *sram_base
+ 				plls = sram_base + clks->addr[j];
+ 				member_addr = plls->addr - 0x90000000;
+ 			} else {
++
+ 				member_addr = (clks->addr[j] & ~0x3) & 0xffff;
+ 				blk_idx = clks->addr[j] & 0x3;
+ 
+-				if (blk_idx < ARRAY_SIZE(fvmap_header[i].block_addr)) {
+-					member_addr |=
+-						((fvmap_header[i].block_addr[blk_idx]) << 16) -
+-						0x90000000;
+-				} else {
+-					pr_err("[%s] blk_idx %u is out of range for block_addr\n",
+-					       __func__, blk_idx);
+-				}
++				if (blk_idx < BLOCK_ADDR_SIZE)
++					member_addr |= ((fvmap_header[i].block_addr[blk_idx]) << 16) - 0x90000000;
++				else
++					pr_err("[%s] blk_idx %u is out of range for block_addr\n", __func__, blk_idx);
+ 			}
+ 
++
+ 			vclk->list[j] = cmucal_get_id_by_addr(member_addr);
+ 
+ 			if (vclk->list[j] == INVALID_CLK_ID)
+@@ -489,37 +471,26 @@ static void fvmap_copy_from_sram(void __iomem *map_base, void __iomem *sram_base
+ 		}
+ 
+ 		for (j = 0; j < fvmap_header[i].num_of_lv; j++) {
+-			if (is_g3d) {
+-				new->table[j].rate = g3d_manual_ratevolt[j].rate;
+-				new->table[j].volt = g3d_manual_ratevolt[j].volt;
+-			} else {
+-				new->table[j].rate = old->table[j].rate;
+-				new->table[j].volt = old->table[j].volt;
+-			}
+-			pr_info("  lv : [%7d], volt = %d uV (%d %%) \n", new->table[j].rate,
+-				new->table[j].volt, volt_offset_percent);
++			new->table[j].rate = old->table[j].rate;
++			new->table[j].volt = old->table[j].volt;
++			pr_info("  lv : [%7d], volt = %d uV (%d %%) \n",
++				new->table[j].rate, new->table[j].volt,
++				volt_offset_percent);
+ 		}
+ 
+ 		old_param = sram_base + fvmap_header[i].o_tables;
+ 		new_param = map_base + fvmap_header[i].o_tables;
+-
+-		if (is_g3d) {
+-			int ret;
+-
+-			ret = patch_tables(&fvmap_header[i], old, old_param, new, new_param, vclk,
+-					   old_lv);
+-			if (ret)
+-				pr_err("G3D: manual override failed: %d\n", ret);
+-			continue;
+-		}
+-
+ 		for (j = 0; j < fvmap_header[i].num_of_lv; j++) {
+ 			for (k = 0; k < fvmap_header[i].num_of_members; k++) {
+ 				param_idx = fvmap_header[i].num_of_members * j + k;
+ 				new_param->val[param_idx] = old_param->val[param_idx];
+-
+-				if (vclk->lut[j].params[k] != new_param->val[param_idx])
++				if (vclk->lut[j].params[k] != new_param->val[param_idx]) {
+ 					vclk->lut[j].params[k] = new_param->val[param_idx];
++					pr_info("Mis-match %s[%d][%d] : %d %d\n",
++						vclk->name, j, k,
++						vclk->lut[j].params[k],
++						new_param->val[param_idx]);
++				}
+ 			}
+ 		}
+ 	}
+@@ -547,168 +518,3 @@ int fvmap_init(void __iomem *sram_base)
+ 
+ 	return 0;
+ }
+-
+-/* S10-only: G3D manual FV map overrides */
+-
+-static struct vclk_lut *g3d_lut_override;
+-static size_t g3d_lut_override_cap;
+-
+-#define G3D_MANUAL_RATE(_khz, _uv) { .rate = (_khz), .volt = (_uv) }
+-
+-#define G3D_MANUAL_ENTRY(rate_khz, volt_uv, pll_freq_hz, p, m, s, k, override) \
+-	G3D_MANUAL_RATE(rate_khz, volt_uv),
+-static const struct rate_volt g3d_manual_ratevolt[] = {
+-	G3D_DVFS_TABLE_ENTRY_LIST(G3D_MANUAL_ENTRY)
+-};
+-#undef G3D_MANUAL_ENTRY
+-
+-static size_t g3d_manual_lv_count(void)
+-{
+-	return ARRAY_SIZE(g3d_manual_ratevolt);
+-}
+-
+-static size_t g3d_find_closest_lv(const struct rate_volt_header *old_rv, size_t old_lv,
+-				  unsigned int target_rate)
+-{
+-	size_t best = 0;
+-	size_t j;
+-	u64 best_diff = ~0ULL;
+-
+-	for (j = 0; j < old_lv; j++) {
+-		u64 r = old_rv->table[j].rate;
+-		u64 diff = (r > target_rate) ? (r - target_rate) : (target_rate - r);
+-
+-		if (diff < best_diff) {
+-			best_diff = diff;
+-			best = j;
+-		}
+-	}
+-
+-	return best;
+-}
+-
+-static int g3d_pll_idx_for_rate(const struct vclk *vclk, size_t member_idx, unsigned int rate_khz)
+-{
+-	struct cmucal_pll *pll;
+-	unsigned int clk_id;
+-	int idx;
+-
+-	if (!vclk || member_idx >= vclk->num_list)
+-		return -EINVAL;
+-
+-	clk_id = vclk->list[member_idx];
+-	if (GET_TYPE(clk_id) != PLL_TYPE)
+-		return -EOPNOTSUPP;
+-
+-	pll = cmucal_get_node(clk_id);
+-	if (!pll || !pll->rate_table || !pll->rate_count)
+-		return -EINVAL;
+-
+-	for (idx = 0; idx < pll->rate_count; idx++) {
+-		if (pll->rate_table[idx].rate == rate_khz * 1000U)
+-			return idx;
+-	}
+-
+-	return -ENOENT;
+-}
+-
+-static int g3d_ensure_lut(struct vclk *vclk, size_t manual_lv)
+-{
+-	size_t i;
+-
+-	if (!vclk || !manual_lv || !vclk->num_list)
+-		return -EINVAL;
+-
+-	if (!g3d_lut_override || g3d_lut_override_cap < manual_lv) {
+-		struct vclk_lut *new_lut;
+-
+-		if (g3d_lut_override) {
+-			for (i = 0; i < g3d_lut_override_cap; i++)
+-				kfree(g3d_lut_override[i].params);
+-			kfree(g3d_lut_override);
+-		}
+-
+-		new_lut = kcalloc(manual_lv, sizeof(*new_lut), GFP_KERNEL);
+-		if (!new_lut)
+-			return -ENOMEM;
+-
+-		g3d_lut_override = new_lut;
+-		g3d_lut_override_cap = manual_lv;
+-
+-		for (i = 0; i < g3d_lut_override_cap; i++) {
+-			new_lut[i].params = kcalloc(vclk->num_list, sizeof(int), GFP_KERNEL);
+-			if (!new_lut[i].params)
+-				goto err_alloc;
+-		}
+-	}
+-
+-	for (i = 0; i < g3d_lut_override_cap; i++)
+-		memset(g3d_lut_override[i].params, 0, sizeof(int) * vclk->num_list);
+-
+-	vclk->lut = g3d_lut_override;
+-	return 0;
+-
+-err_alloc:
+-	while (i--)
+-		kfree(g3d_lut_override[i].params);
+-	kfree(g3d_lut_override);
+-	g3d_lut_override = NULL;
+-	g3d_lut_override_cap = 0;
+-	return -ENOMEM;
+-}
+-
+-static int patch_tables(volatile struct fvmap_header *hdr, const struct rate_volt_header *old_rv,
+-			const struct dvfs_table *old_param, struct rate_volt_header *new_rv,
+-			struct dvfs_table *new_param, struct vclk *vclk, size_t old_lv)
+-{
+-	size_t manual_lv = ARRAY_SIZE(g3d_manual_ratevolt);
+-	size_t members = hdr->num_of_members;
+-	size_t lv, k;
+-
+-	if (!vclk)
+-		return -EINVAL;
+-
+-	if (g3d_ensure_lut(vclk, manual_lv))
+-		return -ENOMEM;
+-
+-	vclk->num_rates = manual_lv;
+-	vclk->max_freq = g3d_manual_ratevolt[0].rate;
+-	vclk->min_freq = g3d_manual_ratevolt[manual_lv - 1].rate;
+-
+-	for (lv = 0; lv < manual_lv; lv++) {
+-		size_t src_lv;
+-		unsigned int rate = g3d_manual_ratevolt[lv].rate;
+-		unsigned int volt = g3d_manual_ratevolt[lv].volt;
+-
+-		new_rv->table[lv].rate = rate;
+-		new_rv->table[lv].volt = volt;
+-		vclk->lut[lv].rate = rate;
+-
+-		if (lv < old_lv)
+-			src_lv = g3d_find_closest_lv(old_rv, old_lv, rate);
+-		else if (lv)
+-			src_lv = lv - 1;
+-		else
+-			src_lv = 0;
+-
+-		for (k = 0; k < members; k++) {
+-			unsigned int p;
+-			int pll_param = g3d_pll_idx_for_rate(vclk, k, rate);
+-
+-			if (pll_param >= 0) {
+-				p = pll_param;
+-			} else if (lv < old_lv) {
+-				p = old_param->val[src_lv * members + k];
+-			} else {
+-				p = new_param->val[(lv - 1) * members + k];
+-			}
+-
+-			new_param->val[lv * members + k] = p;
+-			vclk->lut[lv].params[k] = p;
+-		}
+-	}
+-
+-	hdr->num_of_lv = manual_lv;
+-
+-	return 0;
+-}
+diff --git a/drivers/soc/samsung/cal-if/fvmap_asv.c b/drivers/soc/samsung/cal-if/fvmap_asv.c
+index fd4285c349c0..70ec525b9260 100644
+--- a/drivers/soc/samsung/cal-if/fvmap_asv.c
++++ b/drivers/soc/samsung/cal-if/fvmap_asv.c
+@@ -17,12 +17,6 @@
+ #include <soc/samsung/ect_parser.h>
+ #include "cmucal.h"
+ 
+-#define ASV_TAG "asv"
+-#define asv_info(fmt, ...) pr_info("[" ASV_TAG "] %s: " fmt, __func__, ##__VA_ARGS__)
+-#define asv_dbg(fmt, ...) pr_info("[" ASV_TAG "] %s: " fmt, __func__, ##__VA_ARGS__)
+-#define asv_warn(fmt, ...) pr_info("[" ASV_TAG "] %s: " fmt, __func__, ##__VA_ARGS__)
+-#define asv_err(fmt, ...) pr_info("[" ASV_TAG "] %s: " fmt, __func__, ##__VA_ARGS__)
+-
+ static void asv_set_grp(unsigned int id, unsigned int asvgrp)
+ {
+ 	if (exynos_cal_asv_ops.set_grp)
+@@ -73,108 +67,51 @@ static void asv_voltage_init_table(struct asv_table_list **asv_table, char *name
+ 	struct asv_table_entry *asv_entry = NULL;
+ 	struct ect_margin_domain *margin_domain = NULL;
+ 	void *asv_block = NULL, *margin_block = NULL;
+-	int i = 0, j = 0, k = 0;
++	int i =0, j = 0, k = 0;
+ 
+ 	asv_block = ect_get_block("ASV");
+-	if (!asv_block) {
+-		asv_warn("ECT block ASV missing (domain=%s)\n", name);
++	if (asv_block == NULL)
+ 		return;
+-	}
+ 
+ 	margin_block = ect_get_block("MARGIN");
+-	if (!margin_block)
+-		asv_dbg("ECT block MARGIN missing (domain=%s)\n", name);
+ 
+ 	domain = ect_asv_get_domain(asv_block, name);
+-	if (!domain) {
+-		asv_warn("ASV domain not found: %s\n", name);
++	if (domain == NULL)
+ 		return;
+-	}
+ 
+ 	if (margin_block)
+ 		margin_domain = ect_margin_get_domain(margin_block, name);
+ 
+-	asv_info("init volt table domain=%s tables=%u levels=%u groups=%u\n", name,
+-		 domain->num_of_table, domain->num_of_level, domain->num_of_group);
+-
+-	if (margin_domain)
+-		asv_info("margin domain=%s groups=%u volt_step=%u has_offset=%d "
+-			 "has_offset_compact=%d\n",
+-			 name, margin_domain->num_of_group, margin_domain->volt_step,
+-			 !!margin_domain->offset, !!margin_domain->offset_compact);
+-	else
+-		asv_dbg("no margin domain for %s\n", name);
+-
+ 	*asv_table = kzalloc(sizeof(struct asv_table_list) * domain->num_of_table, GFP_KERNEL);
+-	if (!*asv_table) {
+-		asv_err("kzalloc asv_table failed domain=%s tables=%u\n", name,
+-			domain->num_of_table);
++	if (*asv_table == NULL)
+ 		return;
+-	}
+ 
+ 	for (i = 0; i < domain->num_of_table; ++i) {
+ 		table = &domain->table_list[i];
+ 
+-		asv_dbg("domain=%s table=%d volt_step=%u src:voltages=%d voltages_step=%d\n", name,
+-			i, table->volt_step, !!table->voltages, !!table->voltages_step);
+-
+ 		(*asv_table)[i].table_size = domain->num_of_table;
+-		(*asv_table)[i].table =
+-			kzalloc(sizeof(struct asv_table_entry) * domain->num_of_level, GFP_KERNEL);
+-		if (!(*asv_table)[i].table) {
+-			asv_err("kzalloc table entries failed domain=%s table=%d levels=%u\n", name,
+-				i, domain->num_of_level);
++		(*asv_table)[i].table = kzalloc(sizeof(struct asv_table_entry) * domain->num_of_level, GFP_KERNEL);
++		if ((*asv_table)[i].table == NULL)
+ 			return;
+-		}
+ 
+ 		for (j = 0; j < domain->num_of_level; ++j) {
+ 			asv_entry = &(*asv_table)[i].table[j];
+ 
+ 			asv_entry->index = domain->level_list[j];
+-			asv_entry->voltage =
+-				kzalloc(sizeof(unsigned int) * domain->num_of_group, GFP_KERNEL);
+-			if (!asv_entry->voltage) {
+-				asv_err("kzalloc voltage vector failed domain=%s table=%d lv=%d "
+-					"groups=%u\n",
+-					name, i, j, domain->num_of_group);
+-				return;
+-			}
++			asv_entry->voltage = kzalloc(sizeof(unsigned int) * domain->num_of_group, GFP_KERNEL);
+ 
+ 			for (k = 0; k < domain->num_of_group; ++k) {
+-				u32 base_uv = 0;
+-				s32 margin_uv = 0;
+-
+-				if (table->voltages)
+-					base_uv = table->voltages[j * domain->num_of_group + k];
+-				else if (table->voltages_step)
+-					base_uv =
+-						table->voltages_step[j * domain->num_of_group + k] *
+-						table->volt_step;
+-				else
+-					asv_warn("domain=%s table=%d has no voltage source\n", name,
+-						 i);
+-
+-				if (margin_domain) {
+-					if (margin_domain->offset)
+-						margin_uv =
+-							margin_domain->offset
+-								[j * margin_domain->num_of_group +
+-								 k];
+-					else if (margin_domain->offset_compact)
+-						margin_uv =
+-							margin_domain->offset_compact
+-								[j * margin_domain->num_of_group +
+-								 k] *
+-							margin_domain->volt_step;
++				if (table->voltages != NULL)
++					asv_entry->voltage[k] = table->voltages[j * domain->num_of_group + k];
++				else if (table->voltages_step != NULL)
++					asv_entry->voltage[k] = table->voltages_step[j * domain->num_of_group + k] * table->volt_step;
++
++				if (margin_domain != NULL) {
++					if (margin_domain->offset != NULL)
++						asv_entry->voltage[k] += margin_domain->offset[j * margin_domain->num_of_group + k];
++					else
++						asv_entry->voltage[k] += margin_domain->offset_compact[j * margin_domain->num_of_group + k] * margin_domain->volt_step;
+ 				}
+-
+-				asv_entry->voltage[k] = base_uv + margin_uv;
+-
+-				/* summary as info, details as debug */
+-				asv_dbg("%s table=%d lv=%d grp=%d idx=%u base_uV=%u margin_uV=%d "
+-					"final_uV=%u\n",
+-					name, i, j, k, asv_entry->index, base_uv, margin_uv,
+-					asv_entry->voltage[k]);
+ 			}
+ 		}
+ 	}
+@@ -189,69 +126,36 @@ static void asv_rcc_init_table(struct asv_table_list **rcc_table, char *name)
+ 	int i = 0, j = 0, k = 0;
+ 
+ 	rcc_block = ect_get_block("RCC");
+-	if (!rcc_block) {
+-		asv_warn("ECT block RCC missing (domain=%s)\n", name);
++	if (rcc_block == NULL)
+ 		return;
+-	}
+ 
+ 	domain = ect_rcc_get_domain(rcc_block, name);
+-	if (!domain) {
+-		asv_dbg("RCC domain not found: %s\n", name);
++	if (domain == NULL)
+ 		return;
+-	}
+-
+-	asv_info("init RCC table domain=%s tables=%u levels=%u groups=%u\n", name,
+-		 domain->num_of_table, domain->num_of_level, domain->num_of_group);
+ 
+ 	*rcc_table = kzalloc(sizeof(struct asv_table_list) * domain->num_of_table, GFP_KERNEL);
+-	if (!*rcc_table) {
+-		asv_err("kzalloc rcc_table failed domain=%s tables=%u\n", name,
+-			domain->num_of_table);
++	if (*rcc_table == NULL)
+ 		return;
+-	}
+ 
+ 	for (i = 0; i < domain->num_of_table; ++i) {
+ 		table = &domain->table_list[i];
+ 
+-		asv_dbg("domain=%s table=%d src:rcc=%d rcc_compact=%d\n", name, i, !!table->rcc,
+-			!!table->rcc_compact);
+-
+ 		(*rcc_table)[i].table_size = domain->num_of_table;
+-		(*rcc_table)[i].table =
+-			kzalloc(sizeof(struct asv_table_entry) * domain->num_of_level, GFP_KERNEL);
+-		if (!(*rcc_table)[i].table) {
+-			asv_err("kzalloc RCC entries failed domain=%s table=%d levels=%u\n", name,
+-				i, domain->num_of_level);
++		(*rcc_table)[i].table = kzalloc(sizeof(struct asv_table_entry) * domain->num_of_level, GFP_KERNEL);
++		if ((*rcc_table)[i].table == NULL)
+ 			return;
+-		}
+ 
+ 		for (j = 0; j < domain->num_of_level; ++j) {
+ 			rcc_entry = &(*rcc_table)[i].table[j];
+ 
+ 			rcc_entry->index = domain->level_list[j];
+-			rcc_entry->voltage =
+-				kzalloc(sizeof(unsigned int) * domain->num_of_group, GFP_KERNEL);
+-			if (!rcc_entry->voltage) {
+-				asv_err("kzalloc RCC vector failed domain=%s table=%d lv=%d "
+-					"groups=%u\n",
+-					name, i, j, domain->num_of_group);
+-				return;
+-			}
++			rcc_entry->voltage = kzalloc(sizeof(unsigned int) * domain->num_of_group, GFP_KERNEL);
+ 
+ 			for (k = 0; k < domain->num_of_group; ++k) {
+-				u32 v = 0;
+-
+-				if (table->rcc)
+-					v = table->rcc[j * domain->num_of_group + k];
+-				else if (table->rcc_compact)
+-					v = table->rcc_compact[j * domain->num_of_group + k];
++				if (table->rcc != NULL)
++					rcc_entry->voltage[k] = table->rcc[j * domain->num_of_group + k];
+ 				else
+-					asv_warn("domain=%s table=%d has no rcc source\n", name, i);
+-
+-				rcc_entry->voltage[k] = v;
+-
+-				asv_dbg("RCC %s table=%d lv=%d grp=%d idx=%u val=%u\n", name, i, j,
+-					k, rcc_entry->index, v);
++					rcc_entry->voltage[k] = table->rcc_compact[j * domain->num_of_group + k];
+ 			}
+ 		}
+ 	}
+diff --git a/drivers/soc/samsung/cal-if/g3d_dvfs_table.h b/drivers/soc/samsung/cal-if/g3d_dvfs_table.h
+deleted file mode 100644
+index e4c482532d0b..000000000000
+--- a/drivers/soc/samsung/cal-if/g3d_dvfs_table.h
++++ /dev/null
+@@ -1,35 +0,0 @@
+-/* SPDX-License-Identifier: GPL-2.0 */
+-/*
+- * Central definition of Exynos9820 GPU DVFS levels.
+- *
+- * Fields: rate_khz, volt_uv, pll_freq_hz, pll_p, pll_m, pll_s, pll_k, override
+- * - override: set to 1 to expose a level via gpu_dvfs_overrides.h
+- */
+-#ifndef __G3D_DVFS_TABLE_H__
+-#define __G3D_DVFS_TABLE_H__
+-
+-#define G3D_DVFS_TABLE_ENTRY_LIST(X)                                                \
+-	X(1144000, 1043750, 1144000000, 4, 176, 0, 0, 1)                            \
+-	X(1118000, 993750, 1118000000, 4, 172, 0, 0, 1)                             \
+-	X(1092000, 937500, 1092000000, 4, 168, 0, 0, 1)                             \
+-	X(1066000, 912500, 1066000000, 4, 164, 0, 0, 1)                             \
+-	X(1014000, 887500, 1014000000, 4, 156, 0, 0, 1)                             \
+-	X(962000, 862500, 962000000, 4, 148, 0, 0, 1)                               \
+-	X(910000, 837500, 910000000, 4, 140, 0, 0, 1)                               \
+-	X(858000, 812500, 858000000, 4, 132, 0, 0, 1)                               \
+-	X(806000, 787500, 806000000, 4, 124, 0, 0, 1)                               \
+-	X(754000, 768750, 754000000, 4, 116, 0, 0, 1)                               \
+-	X(702000, 750000, 702000000, 4, 108, 0, 0, 0)                               \
+-	X(676000, 706250, 676000000, 4, 104, 0, 0, 0)                               \
+-	X(650000, 700000, 650000000, 4, 100, 0, 0, 0)                               \
+-	X(598000, 681250, 598000000, 4, 184, 1, 0, 0)                               \
+-	X(572000, 675000, 572000000, 4, 176, 1, 0, 0)                               \
+-	X(433000, 650000, 432250000, 4, 133, 1, 0, 0)                               \
+-	X(377000, 637500, 377000000, 4, 116, 1, 0, 0)                               \
+-	X(325000, 612500, 325000000, 4, 100, 1, 0, 0)                               \
+-	X(260000, 600000, 260000000, 4, 160, 2, 0, 0)                               \
+-	X(200000, 593750, 199875000, 4, 123, 2, 0, 0)                               \
+-	X(156000, 562500, 156000000, 4, 96, 2, 0, 0)                                \
+-	X(100000, 537500, 99937000, 4, 123, 3, 0, 0)
+-
+-#endif /* __G3D_DVFS_TABLE_H__ */
+diff --git a/drivers/soc/samsung/cal-if/gpu_dvfs_overrides.h b/drivers/soc/samsung/cal-if/gpu_dvfs_overrides.h
+deleted file mode 100644
+index 622dc382b8b6..000000000000
+--- a/drivers/soc/samsung/cal-if/gpu_dvfs_overrides.h
++++ /dev/null
+@@ -1,79 +0,0 @@
+-/* SPDX-License-Identifier: GPL-2.0 */
+-/*
+- * Central definition of GPU DVFS overrides for Exynos9820 based platforms.
+- *
+- * Add custom frequency/voltage pairs here and the helper routines in this
+- * header will make sure they are propagated consistently across CAL, FVMap
+- * and vclk consumers.
+- */
+-
+-#ifndef __GPU_DVFS_OVERRIDES_H__
+-#define __GPU_DVFS_OVERRIDES_H__
+-
+-#include <linux/kernel.h>
+-
+-#include "g3d_dvfs_table.h"
+-
+-struct gpu_dvfs_override_entry {
+-	unsigned long rate_khz;
+-	unsigned int volt_uv;
+-};
+-
+-#define G3D_OVERRIDE_ENTRY(rate_khz, volt_uv, pll_freq_hz, p, m, s, k, override) \
+-	G3D_OVERRIDE_ENTRY_##override(rate_khz, volt_uv)
+-#define G3D_OVERRIDE_ENTRY_1(rate_khz, volt_uv) { rate_khz, volt_uv },
+-#define G3D_OVERRIDE_ENTRY_0(rate_khz, volt_uv)
+-
+-static const struct gpu_dvfs_override_entry gpu_dvfs_overrides[] = {
+-	G3D_DVFS_TABLE_ENTRY_LIST(G3D_OVERRIDE_ENTRY)
+-};
+-
+-#undef G3D_OVERRIDE_ENTRY_0
+-#undef G3D_OVERRIDE_ENTRY_1
+-#undef G3D_OVERRIDE_ENTRY
+-
+-static inline size_t gpu_dvfs_override_count(void)
+-{
+-	return ARRAY_SIZE(gpu_dvfs_overrides);
+-}
+-
+-static inline bool gpu_dvfs_has_overrides(void)
+-{
+-	return gpu_dvfs_override_count() > 0;
+-}
+-
+-static inline unsigned long gpu_dvfs_override_highest_rate(void)
+-{
+-	unsigned long rate = 0;
+-	size_t i;
+-
+-	for (i = 0; i < gpu_dvfs_override_count(); i++) {
+-		rate = max(rate, gpu_dvfs_overrides[i].rate_khz);
+-	}
+-
+-	return rate;
+-}
+-
+-static inline const struct gpu_dvfs_override_entry *
+-gpu_dvfs_override_lookup(unsigned long rate_khz)
+-{
+-	size_t i;
+-
+-	for (i = 0; i < gpu_dvfs_override_count(); i++) {
+-		if (gpu_dvfs_overrides[i].rate_khz == rate_khz)
+-			return &gpu_dvfs_overrides[i];
+-	}
+-
+-	return NULL;
+-}
+-
+-static inline const struct gpu_dvfs_override_entry *
+-gpu_dvfs_override_get(size_t index)
+-{
+-	if (index >= gpu_dvfs_override_count())
+-		return NULL;
+-
+-	return &gpu_dvfs_overrides[index];
+-}
+-
+-#endif /* __GPU_DVFS_OVERRIDES_H__ */
+diff --git a/drivers/soc/samsung/cal-if/ra.c b/drivers/soc/samsung/cal-if/ra.c
+index f2b02aa95e76..eaa1a6262723 100644
+--- a/drivers/soc/samsung/cal-if/ra.c
++++ b/drivers/soc/samsung/cal-if/ra.c
+@@ -934,30 +934,6 @@ void ra_set_clk_by_type(unsigned int *list,
+ 
+ 		to = lut->params[i];
+ 		from = ra_get_value(list[i]);
+-
+-		if (type == PLL_TYPE) {
+-			struct cmucal_clk *clk = cmucal_get_node(list[i]);
+-			unsigned int to_khz = to;
+-			unsigned int from_khz = from / 1000;
+-
+-			if (clk) {
+-				struct cmucal_pll *pll = to_pll_clk(clk);
+-
+-				if (lut && lut->rate && pll && pll->rate_table &&
+-				    to < pll->rate_count)
+-					to_khz = pll->rate_table[to].rate / 1000;
+-			}
+-
+-			trans = ra_get_trans_opt(to_khz, from_khz);
+-			if (trans == TRANS_IGNORE)
+-				continue;
+-			if (opt != TRANS_FORCE && trans != opt)
+-				continue;
+-
+-			ra_set_value(list[i], to_khz);
+-			continue;
+-		}
+-
+ 		trans = ra_get_trans_opt(to, from);
+ 		if (trans == TRANS_IGNORE)
+ 			continue;
+diff --git a/drivers/soc/samsung/cal-if/vclk.c b/drivers/soc/samsung/cal-if/vclk.c
+index e7d9cca8953f..813f9d9f64c2 100644
+--- a/drivers/soc/samsung/cal-if/vclk.c
++++ b/drivers/soc/samsung/cal-if/vclk.c
+@@ -1,4 +1,3 @@
+-#include <linux/errno.h>
+ #include <linux/types.h>
+ #include <linux/kernel.h>
+ #include <linux/io.h>
+@@ -9,17 +8,12 @@
+ #include "ra.h"
+ #include "acpm_dvfs.h"
+ #include "asv.h"
+-#include "gpu_dvfs_overrides.h"
+ 
+ #define ECT_DUMMY_SFR	(0xFFFFFFFF)
+ unsigned int asv_table_ver = 0;
+ unsigned int main_rev;
+ unsigned int sub_rev;
+ 
+-static int vclk_pll_idx_for_rate(struct vclk *vclk, size_t member_idx, unsigned int rate_khz);
+-static bool vclk_has_divider(const struct vclk *vclk);
+-static void vclk_normalize_pll_params(struct vclk *vclk);
+-
+ static struct vclk_lut *get_lut(struct vclk *vclk, unsigned int rate)
+ {
+ 	int i;
+@@ -152,7 +146,7 @@ static int __vclk_set_rate(unsigned int id, unsigned int rate, int cmd)
+ 	if (!vclk || !vclk->lut)
+ 		return -EVCLKINVAL;
+ 
+-	if (IS_DFS_VCLK(id) || IS_COMMON_VCLK(id) || IS_ACPM_VCLK(id))
++	if (IS_DFS_VCLK(id) || IS_COMMON_VCLK(id))
+ 		new_lut = get_lut(vclk, rate);
+ 	else
+ 		new_lut = get_lut(vclk, rate / 1000);
+@@ -424,21 +418,13 @@ unsigned int vclk_get_resume_freq(unsigned int id)
+ 
+ static int vclk_get_dfs_info(struct vclk *vclk)
+ {
+-	int i, j, k;
++	int i, j;
+ 	void *dvfs_block;
+ 	struct ect_dvfs_domain *dvfs_domain;
+ 	void *gen_block;
+ 	struct ect_gen_param_table *minmax = NULL;
+ 	unsigned int *minmax_table = NULL;
+ 	int *params, idx;
+-	int original_num_rates;
+-	int alloc_num_rates;
+-	unsigned int original_max_rate = 0;
+-	unsigned long highest_override = 0;
+-	size_t override_count = 0;
+-	bool is_gpu = false;
+-	bool descending = false;
+-	int current_num_rates;
+ 	int ret = 0;
+ 	char buf[32];
+ 
+@@ -468,16 +454,6 @@ static int vclk_get_dfs_info(struct vclk *vclk)
+ 	vclk->max_freq = dvfs_domain->max_frequency;
+ 	vclk->min_freq = dvfs_domain->min_frequency;
+ 
+-	original_num_rates = vclk->num_rates;
+-	alloc_num_rates = original_num_rates;
+-	is_gpu = !strcmp(vclk->name, "dvfs_g3d");
+-
+-	if (is_gpu && gpu_dvfs_has_overrides()) {
+-		override_count = gpu_dvfs_override_count();
+-		if (override_count)
+-			alloc_num_rates += override_count;
+-	}
+-
+ 	if (minmax_table != NULL) {
+ 		vclk->min_freq = minmax_table[MINMAX_MIN_FREQ] * 1000;
+ 		vclk->max_freq = minmax_table[MINMAX_MAX_FREQ] * 1000;
+@@ -488,13 +464,14 @@ static int vclk_get_dfs_info(struct vclk *vclk)
+ 	if (!vclk->list)
+ 		return -EVCLKNOMEM;
+ 
+-	vclk->lut = kzalloc(sizeof(struct vclk_lut) * alloc_num_rates, GFP_KERNEL);
++	vclk->lut = kzalloc(sizeof(struct vclk_lut) * vclk->num_rates,
++			    GFP_KERNEL);
+ 	if (!vclk->lut) {
+ 		ret = -EVCLKNOMEM;
+ 		goto err_nomem1;
+ 	}
+ 
+-	for (i = 0; i < original_num_rates; i++) {
++	for (i = 0; i < vclk->num_rates; i++) {
+ 		vclk->lut[i].rate = dvfs_domain->list_level[i].level;
+ 		params = kcalloc(vclk->num_list, sizeof(int), GFP_KERNEL);
+ 		if (!params) {
+@@ -516,12 +493,12 @@ static int vclk_get_dfs_info(struct vclk *vclk)
+ 	vclk->resume_freq = 0;
+ 
+ 	if (minmax_table != NULL) {
+-		for (i = 0; i < original_num_rates; i++) {
++		for (i = 0; i <  vclk->num_rates; i++) {
+ 			if (vclk->lut[i].rate == minmax_table[MINMAX_BOOT_FREQ] * 1000)
+ 				vclk->boot_freq = vclk->lut[i].rate;
+ 		}
+ 
+-		for (i = 0; i < original_num_rates; i++) {
++		for (i = 0; i < vclk->num_rates; i++) {
+ 			if (vclk->lut[i].rate == minmax_table[MINMAX_RESUME_FREQ] * 1000)
+ 				vclk->resume_freq = vclk->lut[i].rate;
+ 		}
+@@ -533,120 +510,7 @@ static int vclk_get_dfs_info(struct vclk *vclk)
+ 			vclk->resume_freq = vclk->lut[dvfs_domain->resume_level_idx].rate;
+ 	}
+ 
+-	current_num_rates = original_num_rates;
+-
+-	/* Determine original max rate and sort direction */
+-	for (i = 0; i < original_num_rates; i++)
+-		if (vclk->lut[i].rate > original_max_rate)
+-			original_max_rate = vclk->lut[i].rate;
+-
+-	if (original_num_rates >= 2)
+-		descending = vclk->lut[1].rate < vclk->lut[0].rate;
+-
+-	/* S10-only: GPU override insertion */
+-	if (is_gpu && override_count) {
+-		size_t override_idx;
+-
+-		for (override_idx = 0; override_idx < override_count; override_idx++) {
+-			const struct gpu_dvfs_override_entry *entry;
+-			unsigned int *override_params;
+-			int insert_idx = current_num_rates;
+-			int template_idx;
+-			bool found = false;
+-
+-			entry = gpu_dvfs_override_get(override_idx);
+-			if (!entry)
+-				continue;
+-
+-			highest_override = max(highest_override, entry->rate_khz);
+-
+-			/* Find duplicate or insertion position */
+-			for (i = 0; i < current_num_rates; i++) {
+-				if (vclk->lut[i].rate == entry->rate_khz) {
+-					found = true;
+-					break;
+-				}
+-
+-				if (descending) {
+-					if (entry->rate_khz > vclk->lut[i].rate &&
+-					    insert_idx == current_num_rates)
+-						insert_idx = i;
+-				} else {
+-					if (entry->rate_khz < vclk->lut[i].rate &&
+-					    insert_idx == current_num_rates)
+-						insert_idx = i;
+-				}
+-			}
+-
+-			if (found)
+-				continue;
+-
+-			if (insert_idx > current_num_rates)
+-				insert_idx = current_num_rates;
+-
+-			if (!current_num_rates) {
+-				ret = -EVCLKNOMEM;
+-				goto err_nomem_override;
+-			}
+-
+-			template_idx = (insert_idx < current_num_rates) ? insert_idx
+-									: current_num_rates - 1;
+-
+-			override_params = kcalloc(vclk->num_list, sizeof(int), GFP_KERNEL);
+-			if (!override_params) {
+-				ret = -EVCLKNOMEM;
+-				goto err_nomem_override;
+-			}
+-
+-			memcpy(override_params, vclk->lut[template_idx].params,
+-			       sizeof(int) * (size_t)vclk->num_list);
+-
+-			/* Patch PLL params */
+-			for (k = 0; k < vclk->num_list; k++) {
+-				if (IS_PLL(vclk->list[k])) {
+-					int pll_idx =
+-						vclk_pll_idx_for_rate(vclk, k, entry->rate_khz);
+-
+-					if (pll_idx >= 0)
+-						override_params[k] = pll_idx;
+-				}
+-			}
+-
+-			/* Shift and insert */
+-			for (k = current_num_rates; k > insert_idx; k--)
+-				vclk->lut[k] = vclk->lut[k - 1];
+-
+-			vclk->lut[insert_idx].rate = entry->rate_khz;
+-			vclk->lut[insert_idx].params = override_params;
+-			current_num_rates++;
+-		}
+-
+-		vclk->num_rates = current_num_rates;
+-
+-		if (highest_override && vclk->max_freq < highest_override)
+-			vclk->max_freq = highest_override;
+-
+-		if (highest_override && vclk->boot_freq == original_max_rate)
+-			vclk->boot_freq = highest_override;
+-
+-		if (highest_override && vclk->resume_freq == original_max_rate)
+-			vclk->resume_freq = highest_override;
+-
+-		if (vclk->min_freq > vclk->max_freq)
+-			vclk->min_freq = vclk->max_freq;
+-	} else {
+-		vclk->num_rates = original_num_rates;
+-	}
+-
+-	/* Make sure PLL params reflect actual PLL table indices for this rate */
+-	if (!vclk_has_divider(vclk))
+-		vclk_normalize_pll_params(vclk);
+-
+ 	return ret;
+-
+-err_nomem_override:
+-	while (current_num_rates-- > 0)
+-		kfree(vclk->lut[current_num_rates].params);
+ err_nomem2:
+ 	kfree(vclk->lut);
+ err_nomem1:
+@@ -818,70 +682,3 @@ int __init vclk_initialize(void)
+ 
+ 	return 0;
+ }
+-
+-/* S10-only: GPU override helpers */
+-
+-static int vclk_pll_idx_for_rate(struct vclk *vclk, size_t member_idx, unsigned int rate_khz)
+-{
+-	struct cmucal_pll *pll;
+-	unsigned int clk_id;
+-	int idx;
+-
+-	if (!vclk || member_idx >= vclk->num_list)
+-		return -EINVAL;
+-
+-	clk_id = vclk->list[member_idx];
+-	if (!IS_PLL(clk_id))
+-		return -EOPNOTSUPP;
+-
+-	pll = cmucal_get_node(clk_id);
+-	if (!pll || !pll->rate_table || pll->rate_count <= 0)
+-		return -EINVAL;
+-
+-	for (idx = 0; idx < pll->rate_count; idx++) {
+-		if (pll->rate_table[idx].rate / 1000 == rate_khz)
+-			return idx;
+-	}
+-
+-	return -ENOENT;
+-}
+-
+-static bool vclk_has_divider(const struct vclk *vclk)
+-{
+-	int i;
+-
+-	if (!vclk || !vclk->list)
+-		return false;
+-
+-	for (i = 0; i < vclk->num_list; i++) {
+-		if (GET_TYPE(vclk->list[i]) == DIV_TYPE)
+-			return true;
+-	}
+-
+-	return false;
+-}
+-
+-static void vclk_normalize_pll_params(struct vclk *vclk)
+-{
+-	int i, k;
+-
+-	if (!vclk || !vclk->lut || vclk_has_divider(vclk))
+-		return;
+-
+-	for (i = 0; i < vclk->num_rates; i++) {
+-		struct vclk_lut *lut = &vclk->lut[i];
+-
+-		if (!lut->params)
+-			continue;
+-
+-		for (k = 0; k < vclk->num_list; k++) {
+-			int pll_idx = vclk_pll_idx_for_rate(vclk, k, lut->rate);
+-
+-			if (pll_idx < 0)
+-				continue;
+-
+-			if (lut->params[k] != pll_idx)
+-				lut->params[k] = pll_idx;
+-		}
+-	}
+-}
+diff --git a/drivers/soc/samsung/ect_parser.c b/drivers/soc/samsung/ect_parser.c
+index d6167773afe4..8a4b46c95355 100644
+--- a/drivers/soc/samsung/ect_parser.c
++++ b/drivers/soc/samsung/ect_parser.c
+@@ -8,13 +8,9 @@
+ #include <linux/errno.h>
+ #include <linux/fs.h>
+ #include <linux/file.h>
+-#include <linux/io.h>
+ #include <linux/module.h>
+-#include <linux/slab.h>
+ #include <linux/vmalloc.h>
+ 
+-#include "cal-if/g3d_dvfs_table.h"
+-
+ #define ALIGNMENT_SIZE	 4
+ 
+ #define S5P_VA_ECT (VMALLOC_START + 0xF6000000 + 0x02D00000)
+@@ -36,11 +32,6 @@ static struct vm_struct ect_early_vm;
+ 
+ /* API for internal */
+ 
+-static u32 ect_g3d_max_freq_khz(void);
+-static int ect_override_g3d_tables(void);
+-static int ect_override_g3d_pll_table(void);
+-static int ect_override_minmax_dvfs_g3d_maxfreq(u32 new_max_khz);
+-
+ static void ect_parse_integer(void **address, void *value)
+ {
+ 	*((unsigned int *)value) = __raw_readl(*address);
+@@ -2114,38 +2105,6 @@ static struct file_operations ops_all_dump = {
+ 	.release = single_release,
+ };
+ 
+-static ssize_t ect_raw_blob_read(struct file *file, char __user *user_buf, size_t count, loff_t *ppos)
+-{
+-	void *base;
+-	phys_addr_t phys;
+-	size_t size;
+-	ssize_t ret;
+-
+-	if (!ect_early_vm.phys_addr || !ect_early_vm.size)
+-		return -ENODEV;
+-
+-	phys = ect_early_vm.phys_addr;
+-	size = ect_early_vm.size;
+-
+-	base = memremap(phys, size, MEMREMAP_WB);
+-	if (!base) {
+-		pr_err("[ect-raw] failed to remap 0x%llx (size 0x%zx)\n",
+-		       (unsigned long long)phys, size);
+-		return -ENOMEM;
+-	}
+-
+-	ret = simple_read_from_buffer(user_buf, count, ppos, base, size);
+-
+-	memunmap(base);
+-
+-	return ret;
+-}
+-
+-static const struct file_operations ops_raw_blob_dump = {
+-	.read = ect_raw_blob_read,
+-	.llseek = default_llseek,
+-};
+-
+ static ssize_t create_binary_store(struct class *class,
+ 		struct class_attribute *attr, const char *buf, size_t size)
+ {
+@@ -2205,11 +2164,6 @@ static int ect_dump_init(void)
+ 	if (!d)
+ 		return -ENOMEM;
+ 
+-	d = debugfs_create_file("raw_blob", S_IRUGO, root, NULL,
+-				&ops_raw_blob_dump);
+-	if (!d)
+-		return -ENOMEM;
+-
+ 	d = debugfs_create_file(ect_header_info.dump_node_name, S_IRUGO, root, &ect_header_info,
+ 				&ect_header_info.dump_ops);
+ 	if (!d)
+@@ -2632,10 +2586,6 @@ int ect_parse_binary_header(void)
+ 		}
+ 	}
+ 
+-	ect_override_g3d_tables();
+-	ect_override_g3d_pll_table();
+-	ect_override_minmax_dvfs_g3d_maxfreq(ect_g3d_max_freq_khz());
+-
+ 	ect_header_info.block_handle = ect_header;
+ 
+ 	return ret;
+@@ -2678,11 +2628,6 @@ void ect_init_map_io(void)
+ 	struct page **pages;
+ 	int ret;
+ 
+-	if (!ect_early_vm.phys_addr || !ect_early_vm.size) {
+-		pr_debug("[ECT] : skip mapping because early vm is not initialized\n");
+-		return;
+-	}
+-
+ 	page_size = ect_early_vm.size / PAGE_SIZE;
+ 	if (ect_early_vm.size % PAGE_SIZE)
+ 		page_size++;
+@@ -2698,317 +2643,3 @@ void ect_init_map_io(void)
+ 	}
+ 	kfree(pages);
+ }
+-
+-/* S10-only: G3D DVFS/PLL/GEN_PARAM table overrides */
+-
+-#define G3D_FREQ_KHZ_ENTRY(rate_khz, volt_uv, pll_freq_hz, p, m, s, k, override) \
+-	rate_khz,
+-static const u32 g3d_freqs_khz[] = { G3D_DVFS_TABLE_ENTRY_LIST(G3D_FREQ_KHZ_ENTRY) };
+-#undef G3D_FREQ_KHZ_ENTRY
+-
+-#define G3D_FREQ_MHZ_ENTRY(rate_khz, volt_uv, pll_freq_hz, p, m, s, k, override) \
+-	((rate_khz) / 1000),
+-static const int32_t g3d_freqs_mhz[] = { G3D_DVFS_TABLE_ENTRY_LIST(G3D_FREQ_MHZ_ENTRY) };
+-#undef G3D_FREQ_MHZ_ENTRY
+-
+-#define G3D_PLL_ENTRY(rate_khz, volt_uv, pll_freq_hz, p, m, s, k, override) \
+-	{ (pll_freq_hz), (p), (m), (s), (k) },
+-static const struct ect_pll_frequency g3d_pll_freqs[] = {
+-	G3D_DVFS_TABLE_ENTRY_LIST(G3D_PLL_ENTRY)
+-};
+-#undef G3D_PLL_ENTRY
+-
+-static u32 ect_g3d_max_freq_khz(void)
+-{
+-	return g3d_freqs_khz[0];
+-}
+-
+-static int ect_override_g3d_tables(void)
+-{
+-	void *dvfs_blk, *asv_blk, *gen_blk;
+-	struct ect_dvfs_domain *dvfs;
+-	struct ect_voltage_domain *asv;
+-	struct ect_gen_param_table *margin_tbl;
+-	int old_levels;
+-	const int new_levels = ARRAY_SIZE(g3d_freqs_khz);
+-
+-	/* --- DVFS domain holen --- */
+-	dvfs_blk = ect_get_block(BLOCK_DVFS);
+-	if (!dvfs_blk)
+-		return -ENODEV;
+-
+-	dvfs = ect_dvfs_get_domain(dvfs_blk, "dvfs_g3d");
+-	if (!dvfs)
+-		return -ENODEV;
+-
+-	old_levels = dvfs->num_of_level;
+-
+-	if (old_levels < new_levels) {
+-		/* list_level neu */
+-		{
+-			void *new_list_level;
+-			u32 *p;
+-			int i;
+-			const size_t stride_u32 = sizeof(struct ect_dvfs_level) / sizeof(u32);
+-
+-			new_list_level = kzalloc(sizeof(struct ect_dvfs_level) * new_levels, GFP_KERNEL);
+-			if (!new_list_level)
+-				return -ENOMEM;
+-
+-			p = (u32 *)new_list_level;
+-
+-			for (i = 0; i < new_levels; i++) {
+-				p[i * stride_u32 + 0] = g3d_freqs_khz[i]; /* freq kHz */
+-				p[i * stride_u32 + 1] = 1; /* enable */
+-			}
+-
+-			dvfs->list_level = new_list_level;
+-		}
+-
+-		/* list_dvfs_value neu (Index-Mapping pro Clock) */
+-		{
+-			u32 *new_map;
+-			int c, i;
+-			const int clocks = dvfs->num_of_clock;
+-
+-			new_map = kzalloc(sizeof(u32) * clocks * new_levels, GFP_KERNEL);
+-			if (!new_map)
+-				return -ENOMEM;
+-
+-			for (c = 0; c < clocks; c++) {
+-				for (i = 0; i < new_levels; i++)
+-					new_map[c * new_levels + i] = (u32)i;
+-			}
+-
+-			dvfs->list_dvfs_value = new_map;
+-		}
+-
+-		dvfs->num_of_level = new_levels;
+-		dvfs->max_frequency = g3d_freqs_khz[0];
+-		dvfs->min_frequency = g3d_freqs_khz[new_levels - 1];
+-	}
+-
+-	/* --- ASV domain holen --- */
+-	asv_blk = ect_get_block(BLOCK_ASV);
+-	if (!asv_blk)
+-		return -ENODEV;
+-
+-	asv = ect_asv_get_domain(asv_blk, "dvfs_g3d");
+-	if (!asv)
+-		return -ENODEV;
+-
+-	old_levels = asv->num_of_level;
+-
+-	if (old_levels < new_levels) {
+-		const int delta = new_levels - old_levels;
+-		const int g = asv->num_of_group;
+-		int t;
+-
+-		/* 1) level_list (MHz) neu */
+-		{
+-			int32_t *new_level_list;
+-
+-			new_level_list = kzalloc(sizeof(int32_t) * new_levels, GFP_KERNEL);
+-			if (!new_level_list)
+-				return -ENOMEM;
+-
+-			memcpy(new_level_list, g3d_freqs_mhz, sizeof(g3d_freqs_mhz));
+-			asv->level_list = new_level_list;
+-		}
+-
+-		/*
+-		 * 2) jede TABLE VERSION aufblasen:
+-		 * neue Top-Rows = Kopie der alten Top-Row (konservativ)
+-		 * alte Rows werden um delta nach unten geschoben
+-		 */
+-		for (t = 0; t < asv->num_of_table; t++) {
+-			struct ect_voltage_table *tbl = &asv->table_list[t];
+-
+-			/* level_en erweitern (wenn vorhanden) */
+-			if (tbl->level_en) {
+-				int32_t *old_en = (int32_t *)tbl->level_en;
+-				int32_t *new_en = kzalloc(sizeof(int32_t) * new_levels, GFP_KERNEL);
+-				int r;
+-
+-				if (!new_en)
+-					return -ENOMEM;
+-
+-				for (r = 0; r < delta; r++)
+-					new_en[r] = old_en[0];
+-
+-				memcpy(&new_en[delta], old_en, sizeof(int32_t) * old_levels);
+-				tbl->level_en = new_en;
+-			}
+-
+-			/* parser_version>=3: voltages_step (u8) */
+-			if (tbl->voltages_step) {
+-				u8 *old = (u8 *)tbl->voltages_step;
+-				u8 *neu = kzalloc(sizeof(u8) * g * new_levels, GFP_KERNEL);
+-				int r;
+-
+-				if (!neu)
+-					return -ENOMEM;
+-
+-				/* neue Top-Rows (0..delta-1) = alte Row0 */
+-				for (r = 0; r < delta; r++)
+-					memcpy(&neu[g * r], &old[0], g * sizeof(u8));
+-
+-				/* alte Rows nach unten schieben */
+-				memcpy(&neu[g * delta], &old[0], g * old_levels * sizeof(u8));
+-
+-				tbl->voltages_step = neu;
+-			} else if (tbl->voltages) {
+-				/* parser_version<3: voltages (int32 uV) */
+-				int32_t *old = (int32_t *)tbl->voltages;
+-				int32_t *neu = kzalloc(sizeof(int32_t) * g * new_levels, GFP_KERNEL);
+-				int r;
+-
+-				if (!neu)
+-					return -ENOMEM;
+-
+-				for (r = 0; r < delta; r++)
+-					memcpy(&neu[g * r], &old[0], g * sizeof(int32_t));
+-
+-				memcpy(&neu[g * delta], &old[0], g * old_levels * sizeof(int32_t));
+-
+-				tbl->voltages = neu;
+-			} else {
+-				pr_warn("[ECT] g3d override: ASV table %d has no voltage data\n", t);
+-			}
+-		}
+-
+-		asv->num_of_level = new_levels;
+-	}
+-
+-	/* --- GEN_PARAM: G3D_DD_margin aufblasen (auf new_levels) --- */
+-	gen_blk = ect_get_block(BLOCK_GEN_PARAM);
+-	if (!gen_blk)
+-		return 0; /* nicht fatal */
+-
+-	margin_tbl = ect_gen_param_get_table(gen_blk, "G3D_DD_margin");
+-	if (margin_tbl) {
+-		const int cols = margin_tbl->num_of_col;
+-		const int rows = margin_tbl->num_of_row;
+-
+-		if (cols == 2 && rows > 0 && rows < new_levels && margin_tbl->parameter) {
+-			int32_t *oldp = (int32_t *)margin_tbl->parameter;
+-			int32_t *newp = kzalloc(sizeof(int32_t) * cols * new_levels, GFP_KERNEL);
+-			const int delta = new_levels - rows;
+-			int i;
+-			int32_t top_margin = oldp[1];
+-
+-			if (!newp)
+-				return -ENOMEM;
+-
+-			if (top_margin == 0)
+-				top_margin = 12500;
+-
+-			/* neue Top-Rows: konservativ gleicher Margin wie alte Top-Row */
+-			for (i = 0; i < delta; i++) {
+-				newp[i * 2 + 0] = i;
+-				newp[i * 2 + 1] = top_margin;
+-			}
+-
+-			/*
+-			 * alte Rows nach unten schieben, Margin aus alter 2. Spalte
+-			 * uebernehmen
+-			 */
+-			for (i = 0; i < rows; i++) {
+-				newp[(i + delta) * 2 + 0] = i + delta;
+-				newp[(i + delta) * 2 + 1] = oldp[i * 2 + 1];
+-			}
+-
+-			margin_tbl->parameter = newp;
+-			margin_tbl->num_of_row = new_levels;
+-		}
+-	}
+-
+-	return 0;
+-}
+-
+-static int ect_override_g3d_pll_table(void)
+-{
+-	void *pll_blk;
+-	struct ect_pll *pll;
+-	struct ect_pll_frequency *new_list;
+-	static struct ect_pll_frequency *override_list;
+-
+-	pll_blk = ect_get_block(BLOCK_PLL);
+-	if (!pll_blk)
+-		return -ENODEV;
+-
+-	pll = ect_pll_get_pll(pll_blk, "PLL_G3D");
+-	if (!pll)
+-		return -ENODEV;
+-
+-	if (pll->num_of_frequency == ARRAY_SIZE(g3d_pll_freqs) && pll->frequency_list &&
+-	    !memcmp(pll->frequency_list, g3d_pll_freqs, sizeof(g3d_pll_freqs))) {
+-		return 0;
+-	}
+-
+-	new_list = kmemdup(g3d_pll_freqs, sizeof(g3d_pll_freqs), GFP_KERNEL);
+-	if (!new_list)
+-		return -ENOMEM;
+-
+-	kfree(override_list);
+-	override_list = new_list;
+-
+-	pll->frequency_list = override_list;
+-	pll->num_of_frequency = ARRAY_SIZE(g3d_pll_freqs);
+-
+-	return 0;
+-}
+-
+-static int ect_override_minmax_dvfs_g3d_maxfreq(u32 new_max_khz)
+-{
+-	void *gen_blk;
+-	struct ect_gen_param_table *minmax;
+-	u32 *oldp, *newp;
+-	int rows, cols, i;
+-
+-	/* Keep allocated override alive */
+-	static u32 *override_minmax;
+-	static size_t override_minmax_bytes;
+-
+-	gen_blk = ect_get_block(BLOCK_GEN_PARAM);
+-	if (!gen_blk) {
+-		pr_warn("[ECT] minmax override: GEN_PARAM block missing\n");
+-		return -ENODEV;
+-	}
+-
+-	minmax = ect_gen_param_get_table(gen_blk, "MINMAX_dvfs_g3d");
+-	if (!minmax || !minmax->parameter) {
+-		pr_warn("[ECT] minmax override: table MINMAX_dvfs_g3d missing\n");
+-		return -ENODEV;
+-	}
+-
+-	rows = minmax->num_of_row;
+-	cols = minmax->num_of_col;
+-
+-	if (rows <= 0 || rows > 1024 || cols <= MINMAX_MAX_FREQ || cols > 64) {
+-		pr_err("[ECT] minmax override: suspicious shape rows=%d cols=%d\n", rows, cols);
+-		return -EINVAL;
+-	}
+-
+-	oldp = (u32 *)minmax->parameter;
+-
+-	/* clone current table */
+-	override_minmax_bytes = (size_t)rows * (size_t)cols * sizeof(u32);
+-	newp = kmemdup(oldp, override_minmax_bytes, GFP_KERNEL);
+-	if (!newp)
+-		return -ENOMEM;
+-
+-	/* replace previous override buffer */
+-	kfree(override_minmax);
+-	override_minmax = newp;
+-
+-	/* Force MAX freq column for every row */
+-	for (i = 0; i < rows; i++) {
+-		u32 *rowp = &override_minmax[i * cols];
+-		rowp[MINMAX_MAX_FREQ] = new_max_khz;
+-	}
+-
+-	minmax->parameter = override_minmax;
+-
+-	return 0;
+-}
+diff --git a/drivers/thermal/samsung/exynos_tmu.c b/drivers/thermal/samsung/exynos_tmu.c
+index 702c426b0aae..426b4e7ab36b 100644
+--- a/drivers/thermal/samsung/exynos_tmu.c
++++ b/drivers/thermal/samsung/exynos_tmu.c
+@@ -288,11 +288,6 @@ static DEFINE_MUTEX (thermal_suspend_lock);
+ #endif
+ static bool is_cpu_hotplugged_out;
+ 
+-/* Overclocking support shared with cpufreq */
+-extern unsigned long arg_cpu_max_cl0;
+-extern unsigned long arg_cpu_max_cl1;
+-extern unsigned long arg_cpu_max_cl2;
+-
+ /* list of multiple instance for each thermal sensor */
+ static LIST_HEAD(dtm_dev_list);
+ 
+@@ -1449,49 +1444,6 @@ static int exynos_tmu_parse_ect(struct exynos_tmu_data *data)
+ 		__tz->ntrips = __tz->num_tbps = function->num_of_range;
+ 		pr_info("Trip count parsed from ECT : %d, zone : %s", function->num_of_range, tz->type);
+ 
+-               /* increase little cpu thermal values */
+-               if (ect_strcmp(function->function_name, "LITTLE") == 0) {
+-                       int shift = 4;
+-                       int s;
+-
+-                       for (s = 0; s < shift; ++s) {
+-                               for (i = function->num_of_range - 3; i > -1; --i)
+-                                       function->range_list[i + 1].max_frequency =
+-                                               function->range_list[i].max_frequency;
+-
+-                               function->range_list[s].max_frequency = arg_cpu_max_cl0;
+-                       }
+-               }
+-
+-               /* increase mid cpu thermal values */
+-               if (ect_strcmp(function->function_name, "MID") == 0) {
+-                       int shift = 2;
+-                       int s;
+-
+-                       for (s = 0; s < shift; ++s) {
+-                               for (i = function->num_of_range - 3; i > -1; --i)
+-                                       function->range_list[i + 1].max_frequency =
+-                                               function->range_list[i].max_frequency;
+-
+-                               function->range_list[s].max_frequency = arg_cpu_max_cl1;
+-                       }
+-               }
+-
+-               /* increase big cpu thermal values */
+-               if (ect_strcmp(function->function_name, "BIG") == 0) {
+-                       unsigned long big_max_freq = arg_cpu_max_cl2;
+-                       int shift = 2;
+-                       int s;
+-
+-                       for (s = 0; s < shift; ++s) {
+-                               for (i = function->num_of_range - 3; i > -1; --i)
+-                                       function->range_list[i + 1].max_frequency =
+-                                               function->range_list[i].max_frequency;
+-
+-                               function->range_list[s].max_frequency = big_max_freq;
+-                       }
+-               }
+-
+ 		for (i = 0; i < function->num_of_range; ++i) {
+ 			temperature = function->range_list[i].lower_bound_temperature;
+ 			freq = function->range_list[i].max_frequency;
+diff --git a/forOC/exynos9820-mali_tables.dtsi b/forOC/exynos9820-mali_tables.dtsi
+deleted file mode 100644
+index 7791c063271d..000000000000
+--- a/forOC/exynos9820-mali_tables.dtsi
++++ /dev/null
+@@ -1,60 +0,0 @@
+-/*
+- * Shared GPU DVFS/PMQoS tables for Exynos9820 Mali.
+- *
+- * This file is included inside the Mali node/overlay.
+- */
+-
+-gpu_dvfs_table_size = <22 8>; /*<row col>*/
+-/*  8 columns           freq    down   up  stay  mif    little  middle   big  */
+-gpu_dvfs_table = <
+-		  1144000    85   99   8  2093000 1456000       0 1820000
+-		  1118000    85   98   8  2093000 1456000       0 1820000
+-		  1092000    83   96   8  2093000 1456000       0 1820000
+-		  1066000    81   94   8  2093000 1456000       0 1820000
+-		  1014000    79   92   8  2093000 1456000       0 1820000
+-		   962000    77   90   8  2093000 1456000       0 1820000
+-		   910000    75   88   8  2093000 1456000       0 1820000
+-		   858000    72   86   8  2093000 1456000       0 1820000
+-		   806000    70   84   8  2093000 1456000       0 1820000
+-		   754000    68   82   7  2093000 1456000       0 1820000
+-		   702000    66   80   7  2093000 1456000       0 1820000
+-		   676000    64   78   6  2093000 1456000       0 2080000
+-		   650000    62   76   6  2093000 1456000       0 2080000
+-		   598000    60   74   5  2093000 1456000       0 2080000
+-		   572000    58   72   5  1794000       0       0       0
+-		   433000    50   70   3  1352000       0       0       0
+-		   377000    48   68   3  1352000       0       0       0
+-		   325000    46   66   3  1014000       0       0       0
+-		   260000    42   62   2   676000       0       0       0
+-		   200000    38   58   2   676000       0       0       0
+-		   156000    34   54   2   676000       0       0       0
+-		   100000    30   50   1   676000       0       0       0 >;
+-
+-gpu_cl_pmqos_table_size = <22 5>;
+-gpu_cl_pmqos_table = <
+-	1144000 2093000 1456000      0 1820000
+-	1118000 2093000 1456000      0 1820000
+-	1092000 2093000 1456000      0 1820000
+-	1066000 2093000 1456000      0 1820000
+-	1014000 2093000 1456000      0 1820000
+-	962000 2093000 1456000       0 1820000
+-	910000 2093000 1456000       0 1820000
+-	858000 2093000 1456000       0 1820000
+-	806000 2093000 1456000       0 1820000
+-	754000 2093000 1456000       0 1820000
+-	702000 2093000 1456000       0 1820000
+-	676000 2093000 1456000       0 2080000
+-	650000 2093000 1456000       0 2080000
+-	598000 2093000 1456000       0 2080000
+-	572000 1794000       0       0       0
+-	433000 1352000       0       0       0
+-	377000 1352000       0       0       0
+-	325000 1014000       0       0       0
+-	260000  676000       0       0       0
+-	200000  676000       0       0       0
+-	156000  676000       0       0       0
+-	100000  676000       0       0       0 >;
+-
+-gpu_max_clock = <1144000>;
+-gpu_max_clock_limit = <1144000>;
+-gpu_min_clock = <100000>;
+diff --git a/forOC/g3d_dvfs_table.h b/forOC/g3d_dvfs_table.h
+deleted file mode 100644
+index e4c482532d0b..000000000000
+--- a/forOC/g3d_dvfs_table.h
++++ /dev/null
+@@ -1,35 +0,0 @@
+-/* SPDX-License-Identifier: GPL-2.0 */
+-/*
+- * Central definition of Exynos9820 GPU DVFS levels.
+- *
+- * Fields: rate_khz, volt_uv, pll_freq_hz, pll_p, pll_m, pll_s, pll_k, override
+- * - override: set to 1 to expose a level via gpu_dvfs_overrides.h
+- */
+-#ifndef __G3D_DVFS_TABLE_H__
+-#define __G3D_DVFS_TABLE_H__
+-
+-#define G3D_DVFS_TABLE_ENTRY_LIST(X)                                                \
+-	X(1144000, 1043750, 1144000000, 4, 176, 0, 0, 1)                            \
+-	X(1118000, 993750, 1118000000, 4, 172, 0, 0, 1)                             \
+-	X(1092000, 937500, 1092000000, 4, 168, 0, 0, 1)                             \
+-	X(1066000, 912500, 1066000000, 4, 164, 0, 0, 1)                             \
+-	X(1014000, 887500, 1014000000, 4, 156, 0, 0, 1)                             \
+-	X(962000, 862500, 962000000, 4, 148, 0, 0, 1)                               \
+-	X(910000, 837500, 910000000, 4, 140, 0, 0, 1)                               \
+-	X(858000, 812500, 858000000, 4, 132, 0, 0, 1)                               \
+-	X(806000, 787500, 806000000, 4, 124, 0, 0, 1)                               \
+-	X(754000, 768750, 754000000, 4, 116, 0, 0, 1)                               \
+-	X(702000, 750000, 702000000, 4, 108, 0, 0, 0)                               \
+-	X(676000, 706250, 676000000, 4, 104, 0, 0, 0)                               \
+-	X(650000, 700000, 650000000, 4, 100, 0, 0, 0)                               \
+-	X(598000, 681250, 598000000, 4, 184, 1, 0, 0)                               \
+-	X(572000, 675000, 572000000, 4, 176, 1, 0, 0)                               \
+-	X(433000, 650000, 432250000, 4, 133, 1, 0, 0)                               \
+-	X(377000, 637500, 377000000, 4, 116, 1, 0, 0)                               \
+-	X(325000, 612500, 325000000, 4, 100, 1, 0, 0)                               \
+-	X(260000, 600000, 260000000, 4, 160, 2, 0, 0)                               \
+-	X(200000, 593750, 199875000, 4, 123, 2, 0, 0)                               \
+-	X(156000, 562500, 156000000, 4, 96, 2, 0, 0)                                \
+-	X(100000, 537500, 99937000, 4, 123, 3, 0, 0)
+-
+-#endif /* __G3D_DVFS_TABLE_H__ */
+diff --git a/security/selinux/hooks.c b/security/selinux/hooks.c
+index 44b0ffd636bb..5705ff97804e 100644
+--- a/security/selinux/hooks.c
++++ b/security/selinux/hooks.c
+@@ -238,7 +238,7 @@ static inline u32 cred_sid(const struct cred *cred)
+ {
+ 	const struct task_security_struct *tsec;
+ 
+-	tsec = cred->security;
++	tsec = selinux_cred(cred);
+ 	return tsec->sid;
+ }
+ 
+@@ -475,7 +475,7 @@ static int may_context_mount_sb_relabel(u32 sid,
+ 			struct superblock_security_struct *sbsec,
+ 			const struct cred *cred)
+ {
+-	const struct task_security_struct *tsec = cred->security;
++	const struct task_security_struct *tsec = selinux_cred(cred);
+ 	int rc;
+ 
+ 	rc = avc_has_perm(&selinux_state,
+@@ -494,7 +494,7 @@ static int may_context_mount_inode_relabel(u32 sid,
+ 			struct superblock_security_struct *sbsec,
+ 			const struct cred *cred)
+ {
+-	const struct task_security_struct *tsec = cred->security;
++	const struct task_security_struct *tsec = selinux_cred(cred);
+ 	int rc;
+ 	rc = avc_has_perm(&selinux_state,
+ 			  tsec->sid, sbsec->sid, SECCLASS_FILESYSTEM,
+@@ -1986,7 +1986,7 @@ static int may_create(struct inode *dir,
+ 		      struct dentry *dentry,
+ 		      u16 tclass)
+ {
+-	const struct task_security_struct *tsec = current_security();
++	const struct task_security_struct *tsec = selinux_cred(current_cred());
+ 	struct inode_security_struct *dsec;
+ 	struct superblock_security_struct *sbsec;
+ 	u32 sid, newsid;
+@@ -2008,7 +2008,7 @@ static int may_create(struct inode *dir,
+ 	if (rc)
+ 		return rc;
+ 
+-	rc = selinux_determine_inode_label(current_security(), dir,
++	rc = selinux_determine_inode_label(selinux_cred(current_cred()), dir,
+ 					   &dentry->d_name, tclass, &newsid);
+ 	if (rc)
+ 		return rc;
+@@ -2509,8 +2509,8 @@ static int selinux_bprm_set_creds(struct linux_binprm *bprm)
+ 	if (bprm->called_set_creds)
+ 		return 0;
+ 
+-	old_tsec = current_security();
+-	new_tsec = bprm->cred->security;
++	old_tsec = selinux_cred(current_cred());
++	new_tsec = selinux_cred(bprm->cred);
+ 	isec = inode_security(inode);
+ 
+ 	/* Default to the current task SID. */
+@@ -2674,7 +2674,7 @@ static void selinux_bprm_committing_creds(struct linux_binprm *bprm)
+ 	struct rlimit *rlim, *initrlim;
+ 	int rc, i;
+ 
+-	new_tsec = bprm->cred->security;
++	new_tsec = selinux_cred(bprm->cred);
+ 	if (new_tsec->sid == new_tsec->osid)
+ 		return;
+ 
+@@ -2717,7 +2717,7 @@ static void selinux_bprm_committing_creds(struct linux_binprm *bprm)
+  */
+ static void selinux_bprm_committed_creds(struct linux_binprm *bprm)
+ {
+-	const struct task_security_struct *tsec = current_security();
++	const struct task_security_struct *tsec = selinux_cred(current_cred());
+ 	struct itimerval itimer;
+ 	u32 osid, sid;
+ 	int rc, i;
+@@ -3031,7 +3031,7 @@ static int selinux_dentry_init_security(struct dentry *dentry, int mode,
+ 	u32 newsid;
+ 	int rc;
+ 
+-	rc = selinux_determine_inode_label(current_security(),
++	rc = selinux_determine_inode_label(selinux_cred(current_cred()),
+ 					   d_inode(dentry->d_parent), name,
+ 					   inode_mode_to_security_class(mode),
+ 					   &newsid);
+@@ -3051,14 +3051,14 @@ static int selinux_dentry_create_files_as(struct dentry *dentry, int mode,
+ 	int rc;
+ 	struct task_security_struct *tsec;
+ 
+-	rc = selinux_determine_inode_label(old->security,
++	rc = selinux_determine_inode_label(selinux_cred(old),
+ 					   d_inode(dentry->d_parent), name,
+ 					   inode_mode_to_security_class(mode),
+ 					   &newsid);
+ 	if (rc)
+ 		return rc;
+ 
+-	tsec = new->security;
++	tsec = selinux_cred(new);
+ 	tsec->create_sid = newsid;
+ 	return 0;
+ }
+@@ -3068,7 +3068,7 @@ static int selinux_inode_init_security(struct inode *inode, struct inode *dir,
+ 				       const char **name,
+ 				       void **value, size_t *len)
+ {
+-	const struct task_security_struct *tsec = current_security();
++	const struct task_security_struct *tsec = selinux_cred(current_cred());
+ 	struct superblock_security_struct *sbsec;
+ 	u32 sid, newsid, clen;
+ 	int rc;
+@@ -3079,7 +3079,7 @@ static int selinux_inode_init_security(struct inode *inode, struct inode *dir,
+ 	sid = tsec->sid;
+ 	newsid = tsec->create_sid;
+ 
+-	rc = selinux_determine_inode_label(current_security(),
++	rc = selinux_determine_inode_label(selinux_cred(current_cred()),
+ 		dir, qstr,
+ 		inode_mode_to_security_class(inode->i_mode),
+ 		&newsid);
+@@ -3116,7 +3116,7 @@ static int selinux_inode_init_security_anon(struct inode *inode,
+ 					    const struct qstr *name,
+ 					    const struct inode *context_inode)
+ {
+-	const struct task_security_struct *tsec = current_security();
++	const struct task_security_struct *tsec = selinux_cred(current_cred());
+ 	struct common_audit_data ad;
+ 	struct inode_security_struct *isec;
+ 	int rc;
+@@ -3611,7 +3611,7 @@ static int selinux_inode_copy_up(struct dentry *src, struct cred **new)
+ 			return -ENOMEM;
+ 	}
+ 
+-	tsec = new_creds->security;
++	tsec = selinux_cred(new_creds);
+ 	/* Get label from overlay inode and set it in create_sid */
+ 	selinux_inode_getsecid(d_inode(src), &sid);
+ 	tsec->create_sid = sid;
+@@ -4058,7 +4058,7 @@ static int selinux_cred_alloc_blank(struct cred *cred, gfp_t gfp)
+  */
+ static void selinux_cred_free(struct cred *cred)
+ {
+-	struct task_security_struct *tsec = cred->security;
++	struct task_security_struct *tsec = selinux_cred(cred);
+ 
+ 	/*
+ 	 * cred->security == NULL if security_cred_alloc_blank() or
+@@ -4087,7 +4087,7 @@ static int selinux_cred_prepare(struct cred *new, const struct cred *old,
+ 	const struct task_security_struct *old_tsec;
+ 	struct task_security_struct *tsec;
+ 
+-	old_tsec = old->security;
++	old_tsec = selinux_cred(old);
+ 
+ 	tsec = kmemdup(old_tsec, sizeof(struct task_security_struct), gfp);
+ 	if (!tsec)
+@@ -4102,8 +4102,8 @@ static int selinux_cred_prepare(struct cred *new, const struct cred *old,
+  */
+ static void selinux_cred_transfer(struct cred *new, const struct cred *old)
+ {
+-	const struct task_security_struct *old_tsec = old->security;
+-	struct task_security_struct *tsec = new->security;
++	const struct task_security_struct *old_tsec = selinux_cred(old);
++	struct task_security_struct *tsec = selinux_cred(new);
+ 
+ 	*tsec = *old_tsec;
+ }
+@@ -4114,7 +4114,7 @@ static void selinux_cred_transfer(struct cred *new, const struct cred *old)
+  */
+ static int selinux_kernel_act_as(struct cred *new, u32 secid)
+ {
+-	struct task_security_struct *tsec = new->security;
++	struct task_security_struct *tsec = selinux_cred(new);
+ 	u32 sid = current_sid();
+ 	int ret;
+ 
+@@ -4139,7 +4139,7 @@ static int selinux_kernel_act_as(struct cred *new, u32 secid)
+ static int selinux_kernel_create_files_as(struct cred *new, struct inode *inode)
+ {
+ 	struct inode_security_struct *isec = inode_security(inode);
+-	struct task_security_struct *tsec = new->security;
++	struct task_security_struct *tsec = selinux_cred(new);
+ 	u32 sid = current_sid();
+ 	int ret;
+ 
+@@ -4641,7 +4641,7 @@ static int sock_has_perm(struct sock *sk, u32 perms)
+ static int selinux_socket_create(int family, int type,
+ 				 int protocol, int kern)
+ {
+-	const struct task_security_struct *tsec = current_security();
++	const struct task_security_struct *tsec = selinux_cred(current_cred());
+ 	u32 newsid;
+ 	u16 secclass;
+ 	int rc;
+@@ -4661,7 +4661,7 @@ static int selinux_socket_create(int family, int type,
+ static int selinux_socket_post_create(struct socket *sock, int family,
+ 				      int type, int protocol, int kern)
+ {
+-	const struct task_security_struct *tsec = current_security();
++	const struct task_security_struct *tsec = selinux_cred(current_cred());
+ 	struct inode_security_struct *isec = inode_security_novalidate(SOCK_INODE(sock));
+ 	struct sk_security_struct *sksec;
+ 	u16 sclass = socket_type_to_security_class(family, type, protocol);
+@@ -5295,7 +5295,7 @@ static int selinux_secmark_relabel_packet(u32 sid)
+ 	const struct task_security_struct *__tsec;
+ 	u32 tsid;
+ 
+-	__tsec = current_security();
++	__tsec = selinux_cred(current_cred());
+ 	tsid = __tsec->sid;
+ 
+ 	return avc_has_perm(&selinux_state,
+@@ -6249,7 +6249,7 @@ static int selinux_getprocattr(struct task_struct *p,
+ 	unsigned len;
+ 
+ 	rcu_read_lock();
+-	__tsec = __task_cred(p)->security;
++	__tsec = selinux_cred(__task_cred(p));
+ 
+ 	if (current != p) {
+ 		error = avc_has_perm(&selinux_state,
+@@ -6370,7 +6370,7 @@ static int selinux_setprocattr(const char *name, void *value, size_t size)
+ 	   operation.  See selinux_bprm_set_creds for the execve
+ 	   checks and may_create for the file creation checks. The
+ 	   operation will then fail if the context is not permitted. */
+-	tsec = new->security;
++	tsec = selinux_cred(new);
+ 	if (!strcmp(name, "exec")) {
+ 		tsec->exec_sid = sid;
+ 	} else if (!strcmp(name, "fscreate")) {
+@@ -6502,7 +6502,7 @@ static int selinux_key_alloc(struct key *k, const struct cred *cred,
+ 	if (!ksec)
+ 		return -ENOMEM;
+ 
+-	tsec = cred->security;
++	tsec = selinux_cred(cred);
+ 	if (tsec->keycreate_sid)
+ 		ksec->sid = tsec->keycreate_sid;
+ 	else

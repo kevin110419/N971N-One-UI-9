@@ -1,0 +1,41 @@
+# One UI 9 (d1xks) 버전
+
+> 빌드 차수별 버전 기록. 저장소: github.com/kevin110419/d1xks-oneui9 (비공개), 브랜치 `d1xks`
+> - 기준 결정: 2026-12-10 (사용자)
+
+## 규칙
+- 형식 `vX.Y.Z`. 빌드 한 차수에 버전 하나
+- `Y`(가운데): 기능 추가 시 올림, `Z` 0으로
+- `Z`(맨 뒤): 버그 수정 시 올림
+- `X`(맨 앞): 사용자가 직접 정함. 12차 빌드를 `v1.0.0`으로 지정
+- 태그는 빌드한 소스 상태의 커밋에 붙임. 빌드 전 변경은 태그 없이 커밋하고 다음 빌드에서 태그
+- 1~11차는 git 이력이 없어(2026-12-09 16:45 `OneROM/.git` 삭제) 태그 없이 이 표로만 기록
+
+## 버전 표
+
+| 버전 | 빌드 | 시각 (KST) | 결과 | 분류 | 변경 |
+|---|---|---|---|---|---|
+| v0.1.0 | 1차 | 2026-12-09 12:57 | 실패 (product_feature HW mDNIe 패치) | 기능 | d1xks 대상 첫 빌드: `platform/exynos9825`, `target/d1xks`, KernelSU 커널 |
+| v0.1.1 | 2차 | 2026-12-09 13:04 | 실패 (Hotspot Enhanced Open 패치) | 수정 | HW mDNIe 설정을 OneROM S10 값으로 변경 |
+| v0.1.2 | 3차 | 2026-12-09 13:12 | 실패 (호스트 `d8` 없음) | 수정 | Hotspot WPA3/Enhanced Open `true` |
+| v0.1.3 | 4차 | 2026-12-09 13:27 | 실패 (codecsolution `HEX_PATCH`) | 수정 | 빌드 환경: Android build-tools(`d8`) 설치. 소스 변경 없음 |
+| v0.1.4 | 5차 | 2026-12-09 13:48 | 실패 (`e2fsdroid`, fonts_95 레이블) | 수정 | codecsolution 패턴을 d2s vendor 파일 기준으로 변경 |
+| v0.1.5 | 6차 | 2026-12-09 14:01 | 성공 | 수정 | fonts_95 심볼릭 링크 메타데이터, SIOP 모델 순정, 커널 오버클럭/언더볼트 제거, thermal/power/health HAL 순정 |
+| v0.1.6 | 7차 | 2026-12-09 15:02 | 성공 | 수정 | SIOP/SSRM 기본 정책: 순정 + donor 온도 |
+| v0.2.0 | 8차 | 2026-12-09 23:55 | 성공 | 기능 | 한국 CSC 교체 기능(`TARGET_CSC_FIRMWARE`). 수정: audio HAL 6.0, 이모지 폰트 하드링크, system 용량 검사, SDHMS DEX |
+| v0.2.1 | 9차 | 2026-12-10 00:20 | 성공 | 수정 | S10 다중 해상도 패치 제거 |
+| v0.2.2 | 10차 | 2026-12-10 13:12 | 성공 | 수정 | 프레임 드랍: schedtune 복원, 32비트 vendor 서비스(Widevine, IVA, CAS), HWUI Vulkan 강제 해제. SecSettings 해상도 항목 제거 |
+| v0.3.0 | 11차 | 2026-12-10 14:59 | 성공 | 기능 | knoxpatch One UI 9 포팅 (Samsung Cloud 동기화) |
+| v1.0.0 | 12차 | 2026-12-10 16:19 | 성공 | 사용자 지정 | 보안 폴더, 향상된 데이터 보호 메뉴의 루팅 판정 우회 (services.jar 3개, SCPM `ro.build.type`) |
+
+- 시각: 빌드 시작 시각 (`oneui-9-progress.log`)
+- 10차는 `--debug` 빌드 후 같은 소스로 릴리스 빌드를 다시 실행. 릴리스 빌드 시작 시각 기준
+
+## 태그와 소스 상태
+- `v1.0.0`: 커밋 시점 소스(사용자 결정). 12차 빌드 소스와의 차이는 KmxService smali 패치 제외(`unica/mods/knoxpatch/customize.sh`, `module.prop`, `unica/mods/deknox/customize.sh` 주석)뿐
+  - 12차 zip에는 KmxService 패치 포함. 제외분은 다음 빌드부터 반영
+
+## 저장소 구성
+- 기반: DaDevMikey/OneROM `seventeen` `551a42e`(2026-12-02) 이력 위에 `d1xks` 브랜치
+- 제외: `out/`, `external/` 빌드 도구 8개(`.gitignore`)
+- `docs/`: `oneui-9/docs/` 문서와 설치 가이드(`oneui-9/README.md` → `docs/oneui-9-install.md`)의 사본. 원본은 `~/d1xks/oneui-9/`, 태그할 때 사본 갱신

@@ -1,0 +1,48 @@
+# schedtune(EAS/EMS) 그룹 생성
+# 순정 Android 12 init.rc의 /dev/stune 블록과 같은 역할. One UI 9 init.rc에는 이 블록이 없음
+# /dev/stune 마운트는 /system/etc/task_profiles/cgroups_28.json (ro.product.first_api_level=28)
+# 그룹별 boost, prefer_idle, ontime_en, util_est_en 값은 vendor init.exynos9825.rc(on init)가 순정 값으로 씀
+# 이 파일은 system 쪽이라 vendor rc의 같은 on init 블록보다 먼저 실행
+# camera-daemon, nnapi-hal은 task_profiles_28.json의 CameraServicePerformance, NNApiHALPerformance 대상
+on init
+    mkdir /dev/stune/foreground
+    mkdir /dev/stune/background
+    mkdir /dev/stune/top-app
+    mkdir /dev/stune/rt
+    mkdir /dev/stune/camera-daemon
+    mkdir /dev/stune/nnapi-hal
+    chown system system /dev/stune
+    chown system system /dev/stune/foreground
+    chown system system /dev/stune/background
+    chown system system /dev/stune/top-app
+    chown system system /dev/stune/rt
+    chown system system /dev/stune/camera-daemon
+    chown system system /dev/stune/nnapi-hal
+    chown system system /dev/stune/tasks
+    chown system system /dev/stune/foreground/tasks
+    chown system system /dev/stune/background/tasks
+    chown system system /dev/stune/top-app/tasks
+    chown system system /dev/stune/rt/tasks
+    chown system system /dev/stune/camera-daemon/tasks
+    chown system system /dev/stune/nnapi-hal/tasks
+    chown system system /dev/stune/cgroup.procs
+    chown system system /dev/stune/foreground/cgroup.procs
+    chown system system /dev/stune/background/cgroup.procs
+    chown system system /dev/stune/top-app/cgroup.procs
+    chown system system /dev/stune/rt/cgroup.procs
+    chown system system /dev/stune/camera-daemon/cgroup.procs
+    chown system system /dev/stune/nnapi-hal/cgroup.procs
+    chmod 0664 /dev/stune/tasks
+    chmod 0664 /dev/stune/foreground/tasks
+    chmod 0664 /dev/stune/background/tasks
+    chmod 0664 /dev/stune/top-app/tasks
+    chmod 0664 /dev/stune/rt/tasks
+    chmod 0664 /dev/stune/camera-daemon/tasks
+    chmod 0664 /dev/stune/nnapi-hal/tasks
+    chmod 0664 /dev/stune/cgroup.procs
+    chmod 0664 /dev/stune/foreground/cgroup.procs
+    chmod 0664 /dev/stune/background/cgroup.procs
+    chmod 0664 /dev/stune/top-app/cgroup.procs
+    chmod 0664 /dev/stune/rt/cgroup.procs
+    chmod 0664 /dev/stune/camera-daemon/cgroup.procs
+    chmod 0664 /dev/stune/nnapi-hal/cgroup.procs

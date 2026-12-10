@@ -1,4 +1,4 @@
 id=knoxpatch
 name=KnoxPatch
-author=salvogiangri
-description=Set of patches inspired by the homonym mod (tweaked for OneUI 7 by @Ocin4ever).
+author=salvogiangri, UN1CA
+description=Knox 무결성 판정(보안 폴더, 향상된 데이터 보호 메뉴의 루팅 차단)을 우회. One UI 9 포팅본.

@@ -13,7 +13,7 @@ MAKE_ARGS=()
 
 for arg in "$@"; do
     case "$arg" in
-        "beyond1lte" | "beyond2lte")
+        "beyond1lte" | "beyond2lte" | "d1xks")
             TARGET="$arg"
             ;;
         *)

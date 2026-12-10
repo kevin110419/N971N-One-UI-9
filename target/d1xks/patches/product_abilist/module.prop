@@ -1,0 +1,4 @@
+id=product_abilist
+name=d1xks One UI 9 runtime compatibility
+author=Robertgarciaa
+description=Declares the ARM64-only donor runtime and restores the stock prepare_param init helper (adapted from beyond1lte for d1xks).

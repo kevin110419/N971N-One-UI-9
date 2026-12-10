@@ -62,16 +62,21 @@ DELETE_FROM_WORK_DIR "system" "system/etc/permissions/privapp-permissions-com.sa
 DELETE_FROM_WORK_DIR "system" "system/priv-app/KnoxZtFramework"
 
 # Knox Matrix
-DELETE_FROM_WORK_DIR "system" "system/bin/fabric_crypto"
-DELETE_FROM_WORK_DIR "system" "system/etc/init/fabric_crypto.rc"
-DELETE_FROM_WORK_DIR "system" "system/etc/permissions/FabricCryptoLib.xml"
-DELETE_FROM_WORK_DIR "system" "system/etc/permissions/privapp-permissions-com.samsung.android.kmxservice.xml"
-DELETE_FROM_WORK_DIR "system" "system/etc/vintf/manifest/fabric_crypto_manifest.xml"
-DELETE_FROM_WORK_DIR "system" "system/framework/FabricCryptoLib.jar"
-DELETE_FROM_WORK_DIR "system" "system/lib64/com.samsung.security.fabric.cryptod-V1-cpp.so"
-DELETE_FROM_WORK_DIR "system" "system/lib64/vendor.samsung.hardware.security.fkeymaster-V1-cpp.so"
-DELETE_FROM_WORK_DIR "system" "system/lib64/vendor.samsung.hardware.security.fkeymaster-V1-ndk.so"
-DELETE_FROM_WORK_DIR "system" "system/priv-app/KmxService"
+# KmxService는 원본(Samsung 서명) 그대로 유지. Samsung Cloud 내장 KmxSdk가 SAK UID를
+# KmxService에서 받는 대체 경로에 사용(2026-12-10 실기기 로그 확인).
+# KmxService smali 패치는 하지 않음(재서명 시 플랫폼 서명을 잃어 크래시, knoxpatch 주석 참고).
+# fabric_crypto와 fkeymaster so는 target/d1xks product_abilist가 따로 삭제(vendor에 fkeymaster HAL 없음).
+# 아래 삭제는 비활성화 (2026-12-10, 사용자 결정: Knox Matrix 유지, KmxService 패치 제외)
+# DELETE_FROM_WORK_DIR "system" "system/bin/fabric_crypto"
+# DELETE_FROM_WORK_DIR "system" "system/etc/init/fabric_crypto.rc"
+# DELETE_FROM_WORK_DIR "system" "system/etc/permissions/FabricCryptoLib.xml"
+# DELETE_FROM_WORK_DIR "system" "system/etc/permissions/privapp-permissions-com.samsung.android.kmxservice.xml"
+# DELETE_FROM_WORK_DIR "system" "system/etc/vintf/manifest/fabric_crypto_manifest.xml"
+# DELETE_FROM_WORK_DIR "system" "system/framework/FabricCryptoLib.jar"
+# DELETE_FROM_WORK_DIR "system" "system/lib64/com.samsung.security.fabric.cryptod-V1-cpp.so"
+# DELETE_FROM_WORK_DIR "system" "system/lib64/vendor.samsung.hardware.security.fkeymaster-V1-cpp.so"
+# DELETE_FROM_WORK_DIR "system" "system/lib64/vendor.samsung.hardware.security.fkeymaster-V1-ndk.so"
+# DELETE_FROM_WORK_DIR "system" "system/priv-app/KmxService"
 
 # Other Knox APKs
 DELETE_FROM_WORK_DIR "system" "system/priv-app/KPECore"

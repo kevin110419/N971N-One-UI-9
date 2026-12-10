@@ -1,0 +1,8 @@
+# OneROM 설정의 Vulkan 토글(persist.sys.unica.vulkan)을 부팅 때마다 HWUI 렌더러에 다시 적용
+# 토글은 debug.hwui.renderer를 바로 바꾸지만 debug 속성은 재부팅 시 사라짐
+# 기본값은 system build.prop의 persist.sys.unica.vulkan=false (OpenGL, 순정과 같음)
+on property:persist.sys.unica.vulkan=true
+    setprop debug.hwui.renderer skiavk
+
+on property:persist.sys.unica.vulkan=false
+    setprop debug.hwui.renderer skiagl

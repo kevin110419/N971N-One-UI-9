@@ -16,3 +16,13 @@ security/extremerom_platform.pk8
 !.gitattributes
 !.gitignore
 !.gitmodules
+
+# d1xks: external tools cloned by hand at ExtremeROM sixteen pins (no gitlinks in seventeen)
+external/android-tools/
+external/apktool/
+external/erofs-utils/
+external/img2sdat/
+external/omcdecoder/
+external/samloader/
+external/signapk/
+external/smali/

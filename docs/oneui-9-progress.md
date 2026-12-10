@@ -1,0 +1,839 @@
+# d1xks One UI 9 진행 기록
+
+> 계획 문서 `oneui-9-port.md`에서 분리한 작업 기록. 결과, 수정 사항, 실패 원인, 세부 내역을 기록
+> - 단순 작업 로그(시작, 완료, 지시 수신 등)는 `oneui-9-progress.log`
+> - 시각: KST(UTC+9), 시간 순서. 각 절 제목의 시각은 해당 결과를 확인하거나 결정한 시각
+> - 시각 근거: Claude 세션 기록의 명령 실행 시각, 백그라운드 작업 완료 알림, 파일 수정 시각, git 커밋 시각
+
+## 2026-12-09 09:49 One UI 9 기반 선택
+- 기반: DaDevMikey/OneROM `seventeen` (S24 FE donor). 선택 근거와 대안 조사는 `oneui-9-port.md`
+
+## 2026-12-09 10:19 참고 저장소 확보
+- 참고 저장소(부분 클론, `~/d1xks/refs/`): `ImpulseROM`(`feature/oneui9`), `EternityROM`, OneROM repartition/cleaner zip
+- 가져오기 스크립트: `~/d1xks/scripts/import_samfw.sh` (10:24 작성)
+
+## 2026-12-09 10:30 순정 펌웨어 확보
+- Samfw `SM-N971N_KOO_N971NKSU2HXJ2` (AP/BL/CP/CSC/HOME_CSC, MD5 전부 통과)
+  - 보관: `~/d1xks/firmware/SM-N971N_KOO/` (`.downloaded` = `N971NKSU2HXJ2/N971NOKR2HXJ2/N971NKOU2HWH3`)
+  - OneROM에는 `out/odin/SM-N971N_KOO`로 연결 (12:47에 링크 방식 변경)
+
+## 2026-12-09 10:30 순정 파티션 (PIT)
+- PIT `D1X_KOR_SINGLE.pit`(4096바이트 블록): **system 6,480,199,680 B(6,180 MiB) → 7 GB 기준 미달, repartition 필수**
+  - 순정에는 `odm`, `prism`, `optics` 파티션이 없음. vendor 1,270 MiB, product 200 MiB, cache 600 MiB
+
+## 2026-12-09 10:32 repartition
+- OneROM 릴리스의 `Exynos9820_Repartition.zip`이 `N971`을 공식 지원. TWRP에서 sgdisk/parted로 system 뒤 파티션을 지우고 다시 만듦
+  - v9.0.1.0: system 7,000 MiB / v9.5.0.1-beta: 13,000 MiB. vendor 1,500, product 1,500, odm 4, prism 600, optics 30, cache 600
+  - 이후 `Exynos9820_Cleaner.zip`으로 각 파티션 포맷, `/data` F2FS
+  - d1xks 순정 파티션 순서(system 뒤 vendor, product, cache, omr, cp_debug, cp2_debug, spu, userdata)와 맞음. 스크립트 수정 불필요
+- 순정 복구는 Odin에서 순정 PIT로 Re-Partition 필요할 수 있음
+
+## 2026-12-09 10:34 순정에서 확인한 값
+- 순정 fstab(`fstab.exynos9825`)의 `/data`는 이미 F2FS 전용
+- API 31, first API 28, VNDK 31, `ro.sf.lcd_density=420`, `ro.product.device=d1x`, NFC antpos `1`
+- floating_feature: SIOP `siop_davinci1x_exynos9820`, mDNIE 65303(HW), 자동 밝기 4, 펀치홀 `pos:0.5:0.024,size:0.1018:0.0482`
+- SDHMS의 DVFS 정책 `dvfs_policy_makalu_xx` 존재
+- 10:39 확인: 기기별 SIOP 모델 XML을 순정에서 찾지 못함 → S10 것 사용(검증 필요). 13:55에 순정 SDHMS `res/raw/`에서 발견
+
+## 2026-12-09 10:37 OneROM 소스 준비
+- OneROM `seventeen`에는 서브모듈 gitlink가 없음 → ExtremeROM `sixteen` 고정 커밋으로 `external/`에 직접 클론
+  - `signapk`는 클론 실패 후 고정 커밋으로 강제 checkout
+- One UI 9 대응 위치 파악: `unica/` 공통, `platform/exynos9820/patches/miscs`(BT APEX, sead, netd/dnsmasq), `target/beyond1lte/patches/product_abilist`(gralloc2 shim, 32비트 런타임, netbpfload, netd BPF)
+
+## 2026-12-09 10:42 빌드 도구 1차 결과
+- 빌드 완료: android-tools(`CPLUS_INCLUDE_PATH`로 boringssl 내장 gtest 헤더 지정), apktool
+- 실패: erofs-utils (`lld` 없음). 이후 도구는 미빌드
+- 호스트에 없는 것: `lld`, `patchelf` (product_abilist에서도 사용) → `sudo apt install lld patchelf` 필요
+
+## 2026-12-09 10:44 d1xks 대상 구성
+- `platform/exynos9825/`: OneROM `exynos9820` 복사 + vendor 모듈은 ImpulseROM 9825 것으로 교체
+  - vendor manifest에서 A2DP 오프로드 HAL 제거, Shannon RIL 수정 추가 (OneROM 9820과 동일)
+  - stock_blobs: SoundBooster 1050, GameDriver/DevGPUDriver `EX9825`, `LedBackCoverAppDavinci`, `clearsideviewcover`, S10 펀치홀 에셋 제거
+  - 제외: `hrm`, `face_unlock`, `wallpaper_tilt`(S10 전용), `audio`(9825 vendor는 audio HAL 5.0 선언)
+- `target/d1xks/`: config.sh(순정 값), sff.sh(Impulse d1xks + One UI 9 키), overlay·camera(Impulse), postinstall.edify
+  - `product_abilist`: beyond1lte에서 가져와 `exynos98*` 파일명, d1x 기기명, NFC antpos 1로 수정, S10 배경화면 제외
+  - `edge_lighting`, `screenshot_chord`, `search_indexing`, `user_defaults` 포함. `statusbar_cutout`(오른쪽 펀치홀) 제외
+- 공용 스크립트 4곳의 `exynos9820` 조건에 `exynos9825` 추가, `build.sh` 허용 대상에 `d1xks` 추가
+- `TARGET_FIRMWARE="SM-N971N/KOO/N971NKSU2HXJ2"`: 로컬 펌웨어가 있으면 세 번째 칸에 PDA 버전을 쓰므로 IMEI 불필요
+- `buildenv.sh d1xks`로 설정 생성까지 확인
+
+## 2026-12-09 10:57 KernelSU 포함 결정 (사용자)
+- OneROM S10 커널(OneKernel+)은 `aaronthetechie1/9820_kernel` `onekernel-ksun-legacy`에서 빌드, KernelSU-Next `v3.4.0-legacy`. `DaDevMikey/OneKernel-9820`에는 KernelSU-Next 없음
+- 빌드 계획은 `oneui-9-port.md` 3절 "커널"
+
+## 2026-12-09 11:14 GitHub 비공개 저장소 등록
+- 저장소: github.com/kevin110419/d1xks-oneui9 (PRIVATE), OneROM `d1xks` 브랜치만 push. remote 이름 `mine`, `origin`은 상위 OneROM 유지
+- 작성자: 저장소 전용 설정, GitHub noreply 주소. 계획 문서는 `OneROM/docs/`에 복사본으로 포함
+- 11:11 실패: 첫 커밋에서 바이너리 9개 손상 (폰트 1, vendor 실행 파일 7, CRLF vendor XML 1)
+  - 원인: OneROM `.gitattributes`의 `* text eol=lf`. `binary` 예외 목록에 `exynos9820`만 있고 새 `exynos9825`가 없어 바이너리 안의 0x0D 0x0A에서 0x0D가 제거됨 (`wpa_supplicant` 103 B 감소)
+  - 수정: `.gitattributes`에 `platform/exynos9825/patches/vendor/vendor/** binary`, `platform/exynos9825/patches/emoji_95/files/*.ttf binary` 추가, `git add --renormalize` 후 amend
+  - 확인: 커밋 `696efd7e`의 559개 파일이 작업 폴더와 바이트 일치. push 전에 수정해 원격에는 손상본 없음
+- push 경고: 50 MB 넘는 파일(S10 `boot.img`, `wallpaper-res.apk`, exynos2100 `.so`)은 모두 상위 OneROM 이력의 파일
+
+## 2026-12-09 11:38 빌드 도구 완료
+- `lld`, `patchelf` 설치(사용자) 후 `build_dependencies.sh` 재실행으로 전체 완료 (`out/tools/bin`, `out/tools/venv/bin/samloader`)
+
+## 2026-12-09 11:49 커널 빌드 성공
+- `~/d1xks/kernel/9820_kernel`(전체 클론, `dc48c7b`, KernelSU-Next `v3.4.0-legacy`). 11:39~11:49, 툴체인 다운로드 포함
+- `4.14.356-openela-rc1-OneKernel-9.0+`, `CONFIG_KSU=y`, 수동 훅, ksuver 33294
+- `target/d1xks/kernel/`에 `boot.img`, `dtb.img`, `dtbo.img`, `SHA256SUMS`, `README.md` 배치
+- 빌드 로그 `~/d1xks/kernel/build-d1xks.log`
+
+## 2026-12-09 11:59 donor 펌웨어 확보
+- Samfw `SM-S721B_EUX_S721BXXSFEZJ1` 가져오기 완료, MD5 전부 통과. `out/odin/SM-S721B_EUX` 연결
+- 11:48 실패: MD5 불일치
+  - 원인: 해시 줄이 tar 끝 0 바이트 블록 바로 뒤에 붙은 파일에서 `tail -n 1`이 0 바이트까지 잡아 MD5가 틀리게 계산됨
+  - 수정(`import_samfw.sh`): 끝 512 바이트에서 0 바이트를 지워 해시 줄만 추출
+
+## 2026-12-09 12:47 out/odin 링크 방식 수정
+- 원인: `out/odin/<모델>_<CSC>`를 폴더 심볼릭 링크로 만들면 `extract_fw.sh`의 `find`가 안을 찾지 않아 `No BL tar found`로 실패
+- 수정(`import_samfw.sh`): 실제 폴더를 만들고 tar 파일과 `.downloaded`만 링크. 기존 두 펌웨어도 같은 방식으로 다시 연결
+
+## 2026-12-09 12:56 펌웨어 추출 결과
+- `run_cmd extract_fw` 완료 (`out/fw/`, 사용자 실행)
+  - S721B: super에서 system 9.3G, vendor 2.2G, product 2.2G, odm, system_dlkm, vendor_dlkm + optics, prism
+  - N971N: system 5.8G, vendor 1.1G, product 45M
+  - 모든 파티션의 `file_context`에 SELinux 레이블 누락 없음, `run-as` capabilities 0xc0 적용 확인
+
+## 2026-12-09 12:56 boot.img 헤더 비교 (`unpack_bootimg`)
+
+| 항목 | 순정 d1xks | 빌드한 d1xks | OneROM S10 |
+|---|---|---|---|
+| 헤더 버전, page size | 1, 2048 | 1, 2048 | 1, 2048 |
+| kernel / tags 주소 | 0x10008000 / 0x10000100 | 같음 | 같음 |
+| board | SRPSD23A002KU | SRPSD23A002KU | SRPRI28B016KU |
+| OS 버전, 패치 레벨 | 12.0.0, 2023-08 | 16.0.0, 2025-08 | 16.0.0, 2025-08 |
+| cmdline | `androidboot.selinux=permissive` x2 + `loop.max_part=7` | `loop.max_part=7` | `loop.max_part=7` |
+
+- 주소와 board는 순정과 일치. OS 버전과 cmdline은 S10에서 부팅 중인 OneROM 커널과 같은 구성
+- 크기 53,317,632 B, 순정 boot 파티션 57,671,680 B 이내
+
+## 2026-12-09 12:59 make_rom 1차 실패 (2분 36초, "Applying ROM patches")
+- 위치: `unica/patches/product_feature/customize.sh`의 HW mDNIe 분기, `mdnie/hw/services.jar/0001-Enable-HW-mDNIe.patch`가 S24 FE One UI 9 `services.jar`에 적용 안 됨 (AccessibilityManagerService, EyeComfortSolutionService, MdnieScenarioControlService, SemMdnieManagerService 등)
+- 조건: donor `SOURCE_HAS_HW_MDNIE=false` + d1xks `TARGET_HAS_HW_MDNIE=true`(순정 값)일 때만 실행
+- OneROM S10은 `TARGET_HAS_HW_MDNIE=false`, `37905`, `0`(donor 값과 동일)으로 바꿔 이 분기를 타지 않음. ExtremeROM One UI 8 S10은 `true`, `65303`이었음 → One UI 9용 HW mDNIe 패치는 OneROM에서 갱신되지 않은 상태
+
+## 2026-12-09 13:04 HW mDNIe 결정 (사용자)
+- OneROM S10 값(`false`, `37905`, `0`)으로 변경
+
+## 2026-12-09 13:06 make_rom 2차 실패 (2분 18초, 같은 `product_feature` 모듈)
+- 위치: `wifi/SecSettings.apk/0003-Disable-Hotspot-Enhanced-Open.patch`. 대상 smali가 One UI 9에서 `smali_classes3` → `smali_classes4`로 옮겨졌고, 경로를 바꿔도 내용이 맞지 않음
+- 조건: donor `SOURCE_SUPPORT_HOTSPOT_ENHANCED_OPEN=true` + d1xks `false`일 때만 실행. S10은 `true`라 실행 안 함
+- d1xks의 `TARGET_SUPPORT_HOTSPOT_WPA3=false`, `..._ENHANCED_OPEN=false`는 ExtremeROM One UI 8 초안의 `TODO(stock)` 값(미검증). 순정 floating_feature에는 관련 키 없음. WPA3 비활성 패치(semwifi-service.jar)는 적용 성공
+- S10과 남은 설정 차이 중 QHD(`false`)와 펀치홀(`center`)은 donor 값과 같아 추가 패치 분기 없음
+
+## 2026-12-09 13:12 Hotspot 결정 (사용자)
+- WPA3/Enhanced Open: S10과 같이 둘 다 `true`로 변경
+
+## 2026-12-09 13:16 make_rom 3차 실패 (3분 37초, "Applying device patches")
+- ROM 패치, platform(`exynos9825`) 패치 단계는 통과
+- 위치: `target/d1xks/patches/product_abilist/app-overrides/stage-helper.sh`. `S10AppCodeOverrides.java`를 `javac` → `d8` → `baksmali`로 smali로 만들어 framework.jar에 넣는 과정에서 호스트에 `d8`이 없어 중단
+- d8 탐색 순서: `$D8` 환경변수 → PATH의 `d8` → `apksigner`가 있는 폴더의 `d8`. S10(beyond1lte)도 같은 스크립트를 쓰므로 d1xks 고유 문제 아님
+- OneROM README의 필수 도구 목록에 Android build-tools(`d8`) 포함. 호스트에는 `d8`, `apksigner`, `aapt2` 없음 (`aapt2`는 빌드 스크립트에서 쓰지 않음)
+
+## 2026-12-09 13:27 d8 설치 (사용자)
+- `google-android-build-tools-35.0.0-installer` 설치. `/usr/bin/d8`(D8 8.6.2, build-tools 35.0.0), `/usr/bin/apksigner` 생김
+
+## 2026-12-09 13:31 make_rom 4차 실패 (4분 11초, "Applying device patches", `product_abilist/customize.sh:102`)
+- d8 단계와 legacy32 스테이징(`s10-runtime32`)은 통과
+- `HEX_PATCH`(OneROM 커밋 `7a230111` "skip CodecSolution AIDL wait")가 `/vendor/lib/libcodecsolutionhelper_vendor.so`에서 `9df81000312819d1`을 찾지 못함
+- `s10-runtime32` 복사본(순정 d1xks vendor에서 스테이징)은 패치 성공
+- work_dir의 `/vendor/lib` 파일은 순정이 아니라 `platform/exynos9825/patches/vendor`의 d2s vendor blob (ImpulseROM `b975b8c7` "add d2s vendor", 36,784 B). 순정 d1xks는 35,908 B
+- 같은 명령 `ldrb.w r0,[sp,#16]; cmp r0,#0x31; bne` 이 d2s 파일에서는 분기 거리만 다른 `9df8100031281ad1`로 1곳 존재
+
+## 2026-12-09 13:48 codecsolution 결정 (사용자)
+- d1xks `product_abilist/customize.sh`의 `/vendor/lib` 패턴을 `9df8100031281ad1` → `9df8100031281ae0`으로 변경
+
+## 2026-12-09 13:54 전기적 특성 점검
+- 기준: 전역 규칙 9 (순정 값과 파일을 수정 없이 사용, 예외는 원본 기기로 여러 프로젝트에서 검증된 값)
+- 방법: 순정 AP의 `dt.img`, `dtbo.img`와 빌드한 `dtb.img`, `dtbo.img`를 `dtc`로 풀어 비교, 커널 소스 이력 확인
+
+### 커널 (`aaronthetechie1/9820_kernel` `dc48c7b`, 원작자 Creeeeger 커밋 포함)
+| 항목 | 순정 d1xks | 빌드 결과 | 원인 |
+|---|---|---|---|
+| CPU 전압 | ECT/ASV 값 | 전 단계 -35,000 uV | `13e6b26` `exynos-acme.c` `cpu_undervolt = 35000` 기본 적용 |
+| CPU 클러스터 최대/최소 (kHz) | LITTLE 1,950,000/442,000, MID 2,400,000/507,000, BIG DT 2,080,000 + boost | 2,106,000/130,000, 2,400,000/377,000, 3,016,000 | 같은 커밋 `arg_cpu_max/min_cl*` 기본값이 DT 값을 덮어씀 (실제 상한은 ECT 테이블에 따라 결정, 기기 미확인) |
+| CPU thermal (ECT) | 순정 ECT | LITTLE 4단계, MID/BIG 2단계를 위 최대값으로 밀어 넣음 | 같은 커밋 `exynos_tmu.c` |
+| LITTLE thermal zone cooling map | `<domain0 0 0>` | `THERMAL_NO_LIMIT` | `a15f94e` "kill Exynos982x CPU thermal cap" |
+| GPU 전압 | ECT/ASV (칩별) | 고정 표 (754 MHz 768,750 uV ~ 100 MHz 537,500 uV) | `ecaccde` `fvmap.c`가 G3D 전 단계를 `g3d_dvfs_table.h`(forOC) 값으로 교체. 주석은 S10 전용이나 조건 없이 적용 |
+| GPU 단계 (MHz) | 754, 650, 572, 433, 377, 325, 260, 200, 156 | 754, 702, 676, 650, 598, 572, 433, 377, 325, 260, 200, 156, 100 | forOC 공용 Mali 테이블 |
+| GPU 최대 | 754 (dtbo) | 754 | 같음 |
+| GPU 최소, vk boost 최대 | 156, 325 | 100, 754 | forOC 테이블 |
+| GPU 온도 스로틀 단계 | 650, 572, 455, 325, 260, 156 | 650 | forOC 테이블 |
+| 배터리/충전 (dtbo) | `chg_high_temp` 600, 무선 SIOP 제한 1000 mA, swelling 420/400, LRP 테이블 있음 등 | 460, 850 mA, 410/390, LRP 없음 등 | 커널 소스의 d1x dts가 순정 HXJ2와 다른 버전 |
+
+- dtbo 5개(KOR SINGLE rev 18~23) 모두 같은 차이. dtb의 fstab 노드, `mm_debug` 노드 제거는 전기적 특성 아님
+- 원본 기기(SM-N971N)에서 여러 프로젝트로 검증된 자료는 찾지 못함
+
+### ROM
+- `target/d1xks/dvfs/siop_model.xml`: S10(`beyond1lte`) 파일과 동일(md5 `3fa7d65c`). `product_abilist/sdhms/prepare-policies.py`가 donor SDHMS와 합쳐 SIOP 정책 재생성
+- `platform/exynos9825/patches/vendor`의 thermal, power, miscpower HAL 바이너리가 d2s 빌드로 교체됨 (순정 d1xks와 md5 다름), health는 d2s의 AIDL `vendor.samsung.hardware.health-service` (순정은 `android.hardware.health@2.1-service-samsung`)
+- `TARGET_DVFS_CONFIG_NAME="dvfs_policy_makalu_xx"`, SIOP 정책명 `siop_davinci1x_exynos9820`은 순정 값
+- 13:55 확인: 순정 SDHMS(`res/raw/siop_davinci1x_exynos9820.xml`, 10,454 B)에 d1xks 원본 SIOP 모델 있음. S10 파일과 238줄 차이 (온도 기준값, LRP 항목, DEX 항목, 스키마)
+  - 순정 파일은 One UI 4.1 스키마(`components (component?)`), S10 파일은 `default`/`complex` 구조. One UI 9 SDHMS에서 그대로 읽히는지 미확인
+
+## 2026-12-09 13:54 make_rom 5차 실패 (5분 40초, "Creating zip")
+- ROM mods, APK/JAR 재빌드까지 통과. system.img 생성 중 `e2fsdroid` 실패
+- `set_selinux_xattr: No such file or directory searching for label "/system/fonts_95/DroidSans-Bold.ttf"`
+- 원인: `platform/exynos9825/patches/emoji_95/customize.sh`가 `cp -al`로 fonts를 fonts_95에 복사한 뒤 `find -type f`로 일반 파일에만 메타데이터를 추가. 심볼릭 링크(`DroidSans.ttf`, `DroidSans-Bold.ttf` → `Roboto-Regular.ttf`)는 `file_context`에 빠짐
+- OneROM `exynos9820` 모듈과 동일 내용 (OneROM 최신 커밋 `d6b6b712`). S10 빌드에도 같은 문제가 있을 것으로 추정
+- 전기적 특성과 무관
+
+## 2026-12-09 13:59 fonts_95 수정 (사용자 결정 13:57: 전부 진행)
+- `platform/exynos9825/patches/emoji_95/customize.sh`: `find -type f` → `find \( -type f -o -type l \)`로 심볼릭 링크도 메타데이터 추가
+
+## 2026-12-09 13:59 SIOP 모델 순정 복원
+- `target/d1xks/dvfs/siop_model.xml`을 순정 SDHMS의 `res/raw/siop_davinci1x_exynos9820.xml`로 교체 (md5 `53576045`)
+- `product_abilist/sdhms/prepare-policies.py`: `siop_model`은 XML 재직렬화와 DEX 항목 제거 없이 원본 바이트를 그대로 암호화하도록 변경
+  - 확인: donor SDHMS로 실행 후 결과를 복호화해 순정 파일과 바이트 일치 (10,454 B)
+- `siop_default`, `ssrm_default`는 여전히 donor(S24 FE) 것. 순정 SDHMS에도 `res/raw/siop_default.xml`, `ssrm_default.xml`이 있음 → 15:00에 결정
+
+## 2026-12-09 14:00 커널 전기적 특성 복원
+- `~/d1xks/kernel/9820_kernel` 작업 트리에 오버클럭 커밋 12개 역적용(`git apply -R`, 커밋/브랜치 없음, 충돌 없음)
+  - 순서: `29222f8`, `f54321d`, `71ed5b1`, `ecaccde`, `484f936`, `2fb927e`, `203d520`, `f8d66d5`, `9577e2d`, `6b26f29`, `a15f94e`, `13e6b26`
+  - 앞선 빌드가 써 넣은 `exynos9820-mali_tables.dtsi`, `g3d_dvfs_table.h`는 `git show HEAD:경로`로 원래 내용 복원 후 역적용
+- `build.sh`: `DEFAULT_GPU_MAX_BEYOND`, `DEFAULT_GPU_MAX_D`를 비워 forOC GPU 테이블 적용 생략 (forOC 폴더도 역적용으로 제거됨)
+- 빌드: `EXTRA_CONFIGS=onerom.config ./build.sh -m d1xks -k y`, 로그 `~/d1xks/kernel/build-d1xks-stockclk.log`
+- 전체 차이 저장: `~/d1xks/kernel/d1xks-stock-electrical.patch` (64파일, KernelSU 빌드가 자동 수정한 `hooks.c` 포함)
+- 새 dtb와 순정 `dt.img` 비교: 전기적 특성 값 동일. 차이는 fstab/vbmeta 노드, `mm_debug` 노드 제거뿐
+- `target/d1xks/kernel/`: `boot.img`, `dtb.img`는 새 빌드, `dtbo.img`는 순정 HXJ2 파일 그대로(`cmp` 동일). `SHA256SUMS`, `README.md` 갱신
+
+## 2026-12-09 14:01 HAL 순정 복원
+- `platform/exynos9825/patches/vendor`에서 d2s의 thermal, power, miscpower, health(AIDL) 관련 파일 24개를 `~/d1xks/backup/exynos9825-vendor-d2s-hal/`로 이동 → 순정 d1xks 파일이 그대로 남음
+  - 같은 모듈의 다른 바이너리가 이 라이브러리를 쓰지 않음을 `readelf`로 확인
+  - `fs_config-vendor` 24줄, `file_context-vendor` 23줄 삭제 (`thermal@2.0.so`는 원래 항목 없음). 원본 메타데이터 파일과 `customize.sh`, `manifest.xml`은 백업 폴더에 보관
+- `customize.sh`: 순정 HIDL health(`android.hardware.health@2.1-service-samsung`, rc, manifest 조각, `health@2.1.so`) 삭제 항목 5개 제거
+- `vendor/etc/vintf/manifest.xml`(d2s)의 thermal `@2.0` 선언은 유지. 순정 thermal 서비스도 `V2_0::IThermal`을 구현함을 심볼로 확인
+- 유지: `health.storage` 라이브러리(저장장치 HAL, 전기적 특성 아님)
+
+## 2026-12-09 14:11 make_rom 6차 성공 (9분 40초)
+- 결과: `out/OneROM_Delta_9.0.1.1_20261209_d1xks-sign.zip` (5,044,358,306 B)
+- 결과물 확인
+  - zip의 `dtb.img`, `dtbo.img` = `target/d1xks/kernel/` 이미지. `boot.img`는 앞 53,317,632 B 동일, 끝에 `unica/patches/proca`가 붙이는 `SEANDROIDENFORCE` 16 B 추가
+  - work_dir vendor의 thermal, power, miscpower 서비스, `thermal.exynos9825.so`, HIDL health 서비스가 순정 파일과 동일. AIDL health 서비스 없음
+  - `/system/etc/s10-sdhms/siop_model` 복호화 결과 = 순정 `siop_davinci1x_exynos9820.xml`
+  - `file_context-system`에 `fonts_95/DroidSans*.ttf` 레이블 있음
+- `*.transfer.list` 기준 기록 범위: system 7,196,053,504 B(6,863 MiB), vendor 1,219 MiB, product 1,309 MiB
+  - OneROM `Exynos9820_Repartition.zip` v9.0.1.0(system 7,000 MiB, vendor 1,500, product 1,500) 안에 들어감. 순정 파티션(system 6,180, vendor 1,270, product 200 MiB)에는 안 들어감
+
+## 2026-12-09 14:44 설치 가이드, 정리, 커밋
+- 14:38 설치 가이드 `README.md` 작성 (작업 폴더 루트)
+- 최종 ROM zip을 작업 폴더 루트 `~/d1xks/oneui-9/`로 이동 (SHA-256 `d673f4f9...8679`). GitHub release는 하지 않음 (사용자가 별도 클라우드 드라이브에 업로드 예정)
+- 14:43 삭제 (사용자 선택: 이전 작업 자료, 빌드 중간 산출물)
+  - `oneui-9/ExtremeROM` (One UI 8 작업 트리, 7.8G. 계획 문서의 "기존 `oneui-9/ExtremeROM/target/d1xks`" 참조는 더 이상 없음)
+  - `oneui-9`의 `.onerom-clone.log`, `onerom-deps.log`, `onerom-submodules.log`, `make_rom-d1xks.console`
+  - `OneROM/out/target` (작업 폴더, apktool 디코딩본, 11G), `~/d1xks/kernel/9820_kernel/out` (6.4G)
+  - 유지: 펌웨어(`~/d1xks/firmware`, `OneROM/out/fw`, `out/odin`), 빌드 도구(`out/tools`), 커널 툴체인, `~/d1xks/refs`, `~/d1xks/work`, `~/d1xks/backup`
+- 커널 소스 변경분 `d1xks-stock-electrical.patch`를 `target/d1xks/kernel/`에 추가 (GPL 소스 공개용)
+- OneROM `d1xks` 브랜치에 커밋 `14f0752d` 후 `mine`(github.com/kevin110419/d1xks-oneui9, 비공개)에 push
+
+## 2026-12-09 15:02 SIOP 기본 정책: 순정 + donor 온도 (사용자 결정 15:00)
+- 결정: `siop_default`, `ssrm_default`는 온도(`temp` 속성)만 donor 값, 나머지는 순정. 전역 규칙 9의 "수정 없이 그대로 사용"에 대한 사용자 지정 예외
+- `target/d1xks/dvfs/merge_default_temps.py`: 순정 SDHMS `res/raw/*_default.xml`을 기준으로, donor(복호화)와 같은 경로·식별자의 항목만 `temp` 값 교체
+  - 순정 파일의 DOCTYPE, 주석, 줄 배치 유지. 해당 줄의 `temp="..."` 문자열만 교체
+  - 다단계 temp는 donor와 단계 수가 같을 때만 교체 (`value` 단계와의 짝 유지)
+  - 자체 확인: 요소 수, 태그, temp 외 속성이 순정과 같은지 assert
+- 결과 (`target/d1xks/dvfs/siop_default.xml`, `ssrm_default.xml`)
+  - siop_default: temp 항목 100개 중 donor와 짝 70개(값 같음 59), 교체 10개
+    - CPUFreqMax, GPUFreqMax, Charging, Brightness 37.0 → 38.0 °C, AppInstallDelay 35.0:37.0 → 40.0:42.0 °C
+    - WifiTput, WifiP2pTput, HotspotTput 43.0 → 45.0 °C, Charging(`-1:70`) 35.0 → 36.0 °C, DynamicFpsLevel 41.0 → 43.0 °C
+    - 단계 수가 달라 순정 유지 1개: CameraOverheatLevel (순정 `350`, donor 7단계)
+    - donor에 짝 없어 순정 유지 30개: 대부분 시나리오(순정 36개 + 그룹 2개, donor 21개로 구성 자체가 다름), DEX 과열 제어, AP+DISPLAY 컴포넌트
+  - ssrm_default: temp 항목 77개 중 donor와 짝 55개 모두 값 같음 → 교체 0개 (순정 파일과 동일)
+- `prepare-policies.py`: `dvfs/`에 `siop_default.xml`, `ssrm_default.xml`이 있으면 donor 대신 바이트 그대로 사용
+  - 확인: 실행 결과 세 정책 모두 복호화하면 `dvfs/` 파일과 바이트 일치
+
+## 2026-12-09 15:13 make_rom 7차 성공 (11분 10초), 커밋
+- work_dir의 `/system/etc/s10-sdhms/` 세 정책을 복호화하면 `dvfs/` 파일과 바이트 일치
+- 루트 zip 교체: 5,044,341,710 B, SHA-256 `735219f8...b379` (README 갱신). 이전 zip(`d673f4f9...8679`)은 덮어씀
+- 커밋 `317d8e66` 후 `mine/d1xks`에 push (사용자 지시). 스테이징에 섞인 `__pycache__`는 제외
+
+## 2026-12-09 15:26 문서 위치 통합
+- 진행 기록 분리(15:18): 단순 로그는 `oneui-9-progress.log`, 결과와 세부 내역은 이 문서. 둘 다 KST 타임스탬프, 시간 순서
+- 프로젝트 문서를 작업 폴더 루트에서 `~/d1xks/oneui-9/docs/`로 이동: `README.md`(설치 가이드), `d1xks-oneui-port-overview.md`, `oneui-9-port.md`, `oneui-9-progress.md`, `oneui-9-progress.log`
+  - 이 문서의 14:44 절 등에 나오는 "작업 폴더 루트의 `README.md`"는 이동 전 위치. ROM zip은 루트에 그대로 둠
+- 문서 안의 경로는 모두 절대 경로(`~/d1xks/...`)라 수정 없음
+- OneROM 저장소의 `docs/` 복사본(`INSTALL-d1xks.md` = `README.md` 포함)은 아직 이전 판
+
+## 2026-12-09 15:29 README.md 루트 복귀
+- 사용자 지시: `README.md`(설치 가이드)는 항상 프로젝트 루트에 둠 → `~/d1xks/oneui-9/README.md`로 되돌림. 전역 CLAUDE.md 규칙 10으로 추가
+- `docs/`에는 `d1xks-oneui-port-overview.md`, `oneui-9-port.md`, `oneui-9-progress.md`, `oneui-9-progress.log`만 남음
+- 15:27 전역 CLAUDE.md 규칙 8을 `.log`/`.md` 분리 방식으로 수정, 커밋 `151c5ee1`로 OneROM `docs/` 동기화 후 push
+
+## 2026-12-09 16:46 작업 폴더 구조 개편, git 저장소 삭제 (사용자 결정 16:41, 16:44)
+- 목적: 앞으로 다른 ROM 포팅과 개발을 고려해 `~/d1xks`를 작업 루트로 두고, 기기 공통 자료는 공용 폴더, ROM별 자료는 ROM 폴더에 둠. 구조는 `~/d1xks/README.md`
+- 이전에는 `firmware/`, `scripts/`, `refs/`, `work/`, `backup/`이 사용자 확인 없이 프로젝트 폴더(`oneui-9/`) 밖에 생성됨. 계획 문서에 근거가 있던 것은 `kernel/`뿐
+- 경로 변경 (이 문서의 이전 절은 당시 경로 그대로 둠)
+
+| 이전 | 이후 |
+|---|---|
+| `~/d1xks/work/pit/` | `~/d1xks/stock/pit/` |
+| `~/d1xks/work/stock/*` | `~/d1xks/stock/*` |
+| `~/d1xks/backup/exynos9825-vendor-d2s-hal/` | `~/d1xks/oneui-9/backup/exynos9825-vendor-d2s-hal/` |
+| `~/d1xks/target/` (One UI 8 초안) | 삭제 |
+| `docs/d1xks-oneui-port-overview.md` (One UI 8 개요) | 삭제 |
+
+- 새로 만든 것
+  - `~/d1xks/README.md`: 폴더 구조, 공용 폴더 내용, ROM 폴더 목록, 빌드 트리가 공용 폴더를 참조하는 곳
+  - `~/d1xks/docs/d1xks-stock.md`: 순정 펌웨어, 추출본, 파티션, repartition, 설정 값, 전기적 특성 기준 (이 문서 10:30~10:34, 13:54 절의 순정 값을 기기 공통 문서로 정리)
+  - `~/d1xks/.vscode/settings.json`: `firmware`, `stock`, `refs`, `kernel/9820_kernel`, `OneROM/out`, `OneROM/external`, `*.zip`을 파일 감시와 검색에서 제외
+- `firmware/`는 위치 그대로라 `OneROM/out/odin` 링크 수정 없음
+- 커널: `9820_kernel`에 로컬 브랜치 `d1xks-stock-electrical` 생성, 역적용 12개를 커밋 `4114e6f6`로 기록 (push 없음, 작성자는 커밋 단위 지정)
+  - 확인: `git diff dc48c7b HEAD` = `d1xks-stock-electrical.patch` (바이트 일치), 작업 트리 깨끗함
+- git 저장소 삭제
+  - `OneROM/.git` 삭제 (3.2G). 이후 `OneROM/`은 git 저장소 아님
+    - 빌드 영향 없음: 빌드 스크립트의 `git apply`는 저장소 밖에서도 동작, `git rev-parse`/`git clone`을 쓰는 `extremekrnl` 모듈은 exynos9825에서 `disable`
+  - GitHub `kevin110419/d1xks-oneui9`: 보류. gh 토큰 권한(`gist`, `read:org`, `repo`, `workflow`)에 `delete_repo` 없음
+- 16:50 `OneROM/docs/` 삭제 (저장소용 문서 사본 5개, 원본은 `oneui-9/docs/`와 `oneui-9/README.md`)
+- `oneui-9-port.md` 수정: 3행 개요 문서 참조, 119행 순정 boot.img 경로, 192행 삭제된 One UI 8 `target/d1xks` 참조
+
+## 2026-12-09 16:51 GitHub 저장소 삭제 확인
+- 사용자가 GitHub 웹에서 `kevin110419/d1xks-oneui9` 삭제. `gh repo view`로 조회 불가 확인
+- 남은 git 이력: 커널 `9820_kernel` 로컬 브랜치 `d1xks-stock-electrical`(`4114e6f6`)뿐. OneROM 작업분은 git 이력 없이 작업 트리에만 있음
+
+## 2026-12-09 22:10 실기기 파티션 재구성 결과
+- 실행: TWRP `3.7.1_12-ExtremeXT_v2`(`twrp_d1`)에서 `adb.exe sideload Exynos9820_Repartition.zip`(system 7000 MiB판, `~/d1xks/refs/onerom-repartition/`), 22:04 시작
+  - 53%에서 `adb: failed to read command: No error`로 종료. 이후 리커버리 재시작으로 해당 회차 `/tmp/recovery.log`는 남지 않음
+- 기기: `ro.boot.em.model=SM-N971N`, 부트로더 `N971NKSU2HWH5`
+- 재구성 후 `sgdisk --print /dev/block/sda`
+
+| 번호 | 이름 | 크기 | 파일시스템 magic |
+|---|---|---|---|
+| 26 | system | 9,000 MiB (2,304,000 섹터 x 4096 B = 9,437,184,000 B) | ext4 (기존 내용) |
+| 27 | vendor | 1,500 MiB | EROFS (기존 내용) |
+| 28 | product | 1,500 MiB | EROFS (기존 내용) |
+| 29 | odm | 4 MiB | EROFS (기존 내용) |
+| 30 | prism | 600 MiB | ext4 (기존 내용) |
+| 31 | optics | 30 MiB | 없음 |
+| 32 | cache | 600 MiB | 없음 |
+| 33~36 | omr, cp_debug, cp2_debug, spu | 50, 5, 5, 50 MiB | 없음 (33만 확인) |
+| 37 | userdata | 224.9 GiB | 없음 (TWRP `Can't probe device /dev/block/sda37`) |
+
+- 해석
+  - 기기는 순정 배치가 아니라 이전 커스텀 롬의 재구성 배치(system 9,000 MiB, vendor/product/odm EROFS)였음. system 9,437,184,000 B는 ImpulseROM d2s 재구성 값과 같음
+  - `calculate`, `repart`는 실행됨: prism부터 OneROM 크기(600 MiB)로 다시 만들어져 optics 이후 위치가 바뀌고 파일시스템이 사라짐. vendor~prism은 시작 위치가 이전과 같아 옛 내용이 남음
+  - `expand`(system을 7,000 MiB로 맞추는 `parted resizepart`)는 적용되지 않음. 이전 크기가 9,000 MiB라 축소가 되어야 했으나 그대로임. 원인은 해당 회차 로그가 없어 확인 불가
+  - system 9,000 MiB는 ROM `updater-script`의 하한(7,000,000,000 B) 이상이라 설치 가능. README의 7,000 MiB와 다르고 userdata가 2,000 MiB 적음
+- userdata가 새로 만들어져 내부 저장소 내용 삭제됨. efs(sda3), sec_efs(sda7)는 스크립트 대상(system 뒤쪽)이 아니라 변경 없음
+  - (22:16 정정) EFS 백업은 재구성 전에 이미 PC에 있었음: `~/d1xks/oneui-9/twrp-bak/R3CN30BLPDJ/2026-12-09--07-00-02/`(22:01 복사). 당시 검색 조건(`*TWRP*BACKUPS*`)이 폴더 이름과 맞지 않아 찾지 못한 것
+
+## 2026-12-09 22:13 실기기 Cleaner 포맷 결과
+- 실행: `adb.exe sideload Exynos9820_Cleaner.zip`(`~/d1xks/refs/onerom-repartition/cleaner/`), 22:12:03 시작, 22:12:25 adb exit 1, 22:12:54 recovery 재연결
+- 확인 (파티션 magic, TWRP mount)
+  - sda26~sda36(system, vendor, product, odm, prism, optics, cache, omr, cp_debug, cp2_debug, spu): ext4 magic `53ef`
+  - sda37 userdata: F2FS magic `1020f5f2`, `/data`와 `/sdcard`에 f2fs로 마운트, 225G 중 2.5G 사용
+  - TWRP 표시: `/system_root` 8,794MB(사용 0MB), `/vendor` 1,444MB(사용 0MB)
+- adb exit 1(`failed to read command`류)은 설치 스크립트가 zip을 다 읽기 전에 연결을 닫을 때의 종료로, 결과와 무관함을 두 번 확인
+
+## 2026-12-09 22:16 EFS 백업 확인, ROM 무결성 확인
+- 사용자 TWRP 백업 `~/d1xks/oneui-9/twrp-bak/R3CN30BLPDJ/2026-12-09--07-00-02/`: efs.ext4.win, sec_efs.ext4.win, boot.emmc.win 모두 TWRP md5와 일치
+- ROM zip SHA-256 `735219f8...b379`, README 값과 일치
+
+## 2026-12-09 22:28 실기기 ROM 설치 결과
+- `adb.exe sideload OneROM_Delta_9.0.1.1_20261209_d1xks-sign.zip`: 22:16:50 시작, 22:25:45 adb exit 0(`Total xfer: 1.00x`). TWRP `Install took 534 second(s)`, `Updater process ended with RC=0`
+- 기록: system, vendor, product, odm, prism, optics(block_image_update), dtb, dtbo, boot, up_param 모두 오류 없음
+- 확장(resize2fs) 결과 (4k 블록)
+
+| 파티션 | 이미지 | 확장 후 |
+|---|---|---|
+| system | 1,756,850 | 2,304,000 (9,000 MiB) |
+| vendor | 312,078 | 384,000 |
+| product | 334,990 | 384,000 |
+| odm | 380 | 1,024 |
+| prism | 16,958 | 153,600 |
+| optics | 1,237 | 7,680 |
+
+  - system, vendor의 e2fsck `FILE SYSTEM WAS MODIFIED`는 Pass 3A(디렉터리 최적화) 수정이며 오류 아님
+- 설치된 system: `ro.build.display.id=OneROM Delta 9.0.1.1 (d1xks) (S721BXXSFEZJ1) 20261209`, `ro.build.version.oneui=90000`, `/system_root` 8.7G 중 6.6G 사용
+- 결함: `updater-script`의 system 용량 검사가 실행되지 않음
+  - 로그 `Checking system partition capacity.../sbin/sh: syntax error: unexpected '2> '`, `child exited with status 1`
+  - `run_program` 결과를 검사하지 않아 설치는 계속 진행됨. 이번 기기는 system 9,000 MiB라 영향 없음. 순정 배치 기기에서는 검사 없이 system 기록 단계로 넘어감
+
+## 2026-12-09 22:40 첫 부팅 루프 원인: audio HAL 5.0
+- 증상 (사용자 22:33): 부트로고 -> 화면 밝기 감소 -> `Powered by Android` 부트 애니메이션 -> 재부팅 반복
+- 재부팅 사유 `/data/log/power_off_reset_reason.txt`: `REASON: rescueparty_by_bootchecker R2 [84]`, `R5 [85]`
+- `/data/tombstones` 17개 중 16개가 `/system/bin/audioserver` SIGSEGV, null pointer, `#00 android::AudioFlinger::onFirstRef()+704`, 약 5초 간격. 1개는 재부팅 중 `secure_storage_daemon`
+- `prev_dump.log`의 커널 로그
+  - `servicemanager: Could not find android.hardware.audio.core.IModule/default in the VINTF manifest` (AIDL HAL 없음)
+  - `init: process with updatable components 'audioserver' exited 4 times before boot completed`
+- 대조
+  - 기기 vendor manifest: `android.hardware.audio` 5.0 `@5.0::IDevicesFactory`, `android.hardware.audio.effect` 5.0. `/vendor/lib64/hw`에 5.0, 2.0 impl만 있음
+  - One UI 9 system `compatibility_matrix.7.xml`, `.8.xml`의 `android.hardware.audio`: 6.0, 7.0-1만 허용 -> audioserver가 쓸 HAL을 찾지 못함
+- 원인: 빌드 구성(10:44) 때 `platform/exynos9825`에서 OneROM `audio` 모듈을 "9825 vendor는 audio HAL 5.0 선언"이라는 이유로 제외한 것
+  - OneROM 9820은 `patches/audio`(5.0 impl 삭제, S10용 6.0 impl과 6.0 HIDL 라이브러리 32/64비트 추가)와 `patches/vendor`의 manifest(audio, audio.effect 6.0)로 5.0을 6.0으로 올림. 9825 manifest는 ImpulseROM 것이라 5.0 그대로
+  - 9825 `legacy32/stage-runtime.sh`는 `lib/hw/android.hardware.audio@6.0-impl.so`를 스테이징 대상에 두고 있으나 파일이 없어 건너뜀
+- `android.hardware.audio.service`는 32비트(`/vendor/bin/s10-linker32`), `LD_LIBRARY_PATH /vendor/lib/s10-runtime32:/vendor/lib:/vendor/lib/hw`
+- 수집 파일: `/tmp/claude-1000/s/805013273931/scratchpad/boot1/` (임시 폴더)
+
+## 2026-12-09 22:39 기기 vendor audio HAL 6.0 수정
+- 원본 백업: `oneui-9/backup/vendor-audio-hal5-20261209/` (manifest.xml, audio 5.0/2.0 impl, common util 13개, 기기와 sha256 일치)
+- OneROM `platform/exynos9820/patches/audio`의 24개 파일 push, 모듈 `customize.sh`와 같은 5.0 impl/util 6개 삭제
+- `/vendor/etc/vintf/manifest.xml` 28, 33, 38, 43행만 5.0 -> 6.0 (`vendor_configs_file` 유지), 추가 파일은 `644 root:root`, `vendor_file`
+- 결과(22:42 사용자 보고, 22:43 확인): audioserver tombstone 없어짐. 부팅 루프는 계속
+
+## 2026-12-09 22:43 두 번째 부팅 루프 원인: 이모지 폰트 하드링크
+- `prev_dump.log` 커널 로그: `zygote`가 약 5.5초 간격으로 SIGKILL, 직전 `system_server`에서
+  - `FATAL EXCEPTION IN SYSTEM PROCESS: main`
+  - `java.lang.IllegalArgumentException: Failed to create internal object. maybe invalid font data. filePath /system/fonts/SamsungColorEmoji.ttf`
+- 기기 확인: `/system/fonts/SamsungColorEmoji.ttf`와 `/system/fonts_95/SamsungColorEmoji.ttf`가 같은 inode(2665, 링크 수 2), 내용은 모듈의 `SamsungColorEmoji_95.ttf`(`3aa57c90...`, 20,451,449 B)
+- 원인: `platform/exynos9825/patches/emoji_95/customize.sh`(OneROM 9820도 같음)
+  - `cp -al fonts/. fonts_95/`로 하드링크를 만든 뒤 `cp -f SamsungColorEmoji_95.ttf fonts_95/SamsungColorEmoji.ttf`
+  - `cp -f`는 기존 대상 파일을 열어 내용을 덮어쓰므로 하드링크로 연결된 `fonts/SamsungColorEmoji.ttf`까지 9.5 폰트로 바뀜. One UI 9.0 system_server가 이 폰트를 읽지 못함
+  - 다른 모듈에는 `cp -al`, `cp --link` 사용 없음
+- 기기 수정: `fonts/SamsungColorEmoji.ttf` 삭제(하드링크 해제) 후 donor 원본 push (`OneROM/out/fw/SM-S721B_EUX/system/system/fonts/SamsungColorEmoji.ttf`, `a3c7b8db...`, 20,524,872 B), `644 root:root`, `system_file`. `fonts_95`의 9.5 폰트는 유지
+- 22:44:01 재부팅 (2회차)
+
+## 2026-12-09 23:02 첫 부팅 성공, 특이사항 원인
+- 22:44 재부팅 후 부팅 완료, 초기 설정 진입 (사용자 23:00 보고, adb 연결 23:00:54)
+- 무작위 종료
+  - `/data/log/power_off_reset_reason.txt`: `REASON: RescueParty WARM_REBOOT by com.sec.android.sdhms` (22:55:23, 23:00:04)
+  - SDHMS 반복 크래시로 RescueParty가 재부팅을 거는 것. 셧다운 로고가 나오는 정상 종료 경로
+- SDHMS 중단 (logcat crash 버퍼)
+  - `java.lang.IllegalArgumentException: No enum constant com.sec.android.sdhms.thermal.overheatcontrol.overheatcomplex.OverheatComplexType.DEX`
+  - `SiopExpression.M` -> `settings.k.n` -> `MainApplication.e` (시작 시 정책 로드)
+  - `target/d1xks/dvfs/siop_default.xml` 60행 `<overheatcontrol><complex><DEX formula="LRP" temp="470" /></complex>` (순정 파일 항목)
+  - OneROM 원본 `prepare-policies.py`는 모든 정책의 `<complex>` 아래 `DEX`를 지움. 13:59, 15:02 변경으로 `dvfs/` 파일을 바이트 그대로 쓰면서 이 제거가 빠짐
+  - `siop_model.xml` 133행 `<scenario name="Dex">`는 `complex` 항목이 아니라 크래시와 무관
+- 지역 선택 유럽만
+  - `ro.csc.sales_code=EUX`, `persist.sys.omc_path=/optics/configs/carriers/single/EUX/conf`, `ro.omc.build.version=S938BOXM5BYI3`, `ro.boot.carrierid=KOO`
+  - `/optics/configs/carriers/single/`에 한국 CSC(KOO, SKC, KTC, LUC) 없음. donor S721B OXM 다중 CSC 구성
+- 빠른 설정 배터리 표시 왼쪽 치우침
+  - `product_abilist/customize.sh`가 SystemUI RRO에 `hover_system_icons_container_padding_end` 60.0dip(S10 오른쪽 펀치홀 값)을 넣음
+  - donor `SystemUI__r12sxxx__auto_generated_rro_product.apk`에는 이 값 정의 없음 (apktool 디코딩 확인)
+  - 수정: 해당 `sed`와 `<dimen>` 두 줄 삭제 (빌드 트리만, 기기 미적용)
+
+## 2026-12-09 23:14 빌드 트리 수정: audio, 이모지, 용량 검사, SDHMS DEX, CSC 교체 기능 (사용자 지시 23:09)
+- audio HAL 6.0 (기기 수정 22:39 내용을 빌드에 반영)
+  - `platform/exynos9825/patches/audio`: OneROM `platform/exynos9820/patches/audio` 그대로 복사 (6.0 impl/HIDL 라이브러리 24개, 5.0 impl/util 6개 삭제하는 `customize.sh`)
+  - `platform/exynos9825/patches/vendor/vendor/etc/vintf/manifest.xml` 28, 33, 38, 43행 5.0 -> 6.0. 기기 원본(`backup/vendor-audio-hal5-20261209`)과 diff 결과 이 4줄만 다름
+- 이모지 폰트: `emoji_95/customize.sh`에서 `cp -al` 뒤 `fonts_95/SamsungColorEmoji.ttf`를 `rm -f`로 링크 해제한 다음 `cp`
+- `updater-script` system 용량 검사
+  - 원인: 생성 스크립트가 edify 문자열에 `\$`를 씀. edify 렉서는 `\$`를 이스케이프로 처리하지 않아 셸이 `SZ=\$(blockdev ...`를 받고 구문 오류. dash로 재현(`"(" unexpected`)
+  - 수정: `$`를 그대로 쓰고 `run_program(...) == "0" || abort(...)`로 실패 시 설치 중단. 생성 셸 문자열 `dash -n` 통과, `/dev/null` 대상 실행 exit 0
+- SDHMS `DEX` (사용자 지시 23:09로 처리)
+  - `prepare-policies.py`에 `strip_complex_dex()` 추가: 기기 폴더 정책(`dvfs/*.xml`)을 바이트 그대로 쓰되 `<complex>` 안의 `<DEX .../>` 줄만 삭제. OneROM 원본이 donor 정책에서 하던 처리와 같은 범위
+  - 결과: `siop_default.xml` 60행 `<DEX formula="LRP" temp="470" />` 한 줄만 빠짐 (10,566 -> 10,521 B). `ssrm_default`, `siop_model`은 변화 없음. 온도, 제한 값 변경 없음
+- 한국 CSC 교체 기능
+  - 현재 prism/optics 경로: `unica/patches/debloat`가 donor prism(app, etc, HWRDB, preload, priv-app, sipdb)과 optics `configs`를 모두 삭제 -> 마지막 단계 `unica/mods/csc`가 S938B OXM 데이터(`CSCVersion.txt` `S938BOXM5BYI3`, prism은 etc, HWRDB, sipdb만)를 넣음. 한국 CSC 없음
+  - Samsung 펌웨어의 prism, optics 이미지는 CSC tar에 있음 (donor `CSC_OXM`에 `prism.img.lz4`, `optics.img.lz4`)
+  - `config.sh`의 새 설정 `TARGET_CSC_FIRMWARE`(<모델>/<CSC>)가 있으면 `unica/mods/csc`가 `out/fw/<모델>_<CSC>`의 prism(app, priv-app, preload 제외)과 optics 전체로 교체하고 fs_config/file_context도 같은 범위로 다시 씀. 이후 CSC 기능 조정(통화 녹음 등)과 `SAOMC_<모델>` 치환은 기존대로 적용
+  - `gen_config_file.sh`가 `TARGET_CSC_FIRMWARE`를 `out/config.sh`에 기록. 수정 전 `customize.sh` 사본: `backup/csc-mod-20261209/`
+- `product_abilist`의 SystemUI RRO 여백 수정(23:02)은 이미 반영됨
+
+## 2026-12-10 00:05 한국 CSC 적용, make_rom 8차 성공 (9분 28초)
+- 펌웨어: 사용자 Samfw 다운로드 `SAMFW.COM_SM-S721N_KOO_S721NKSUFEZJB_fac.zip`(13,597,956,929 B) -> `import_samfw.sh`로 `~/d1xks/firmware/SM-S721N_KOO`, MD5 5개 통과
+  - `.downloaded` `S721NKSUFEZJB/S721NOKRFEZJB/S721NKSSFEZIA`. CSC tar `CSC_OKR_S721NOKRFEZJB`에 `prism.img.lz4`(124 MB), `optics.img.lz4`, `R12S_KOR_OPENX.pit`
+  - prism/optics 이미지는 sparse(ext4)라 `extract_fw`의 `sudo mount` 필요 -> 사용자 실행, 23:55 완료
+- `config.sh`: `TARGET_EXTRA_FIRMWARES=("SM-S721N/KOO/S721NKSUFEZJB")`, `TARGET_CSC_FIRMWARE="SM-S721N/KOO"`
+- 한국 OKR 구성
+  - optics `configs/carriers/single`에는 `KOO`만, `configs/carriers/`에 `SKC`, `KTC`, `LUC`. prism `etc/sales_code.dat` = `KOO`
+  - 기기 `ro.boot.carrierid=KOO`와 일치
+- work_dir 확인
+  - 빌드 로그 `Replacing /prism and /optics with out/fw/SM-S721N_KOO`, prism `HWRDB`, `etc`, `media`, `sipdb`(app, priv-app, preload 없음, fs_config에도 없음), `CSCVersion.txt` `S721NOKRFEZJB`
+  - `SAOMC_SM-N971N` 4곳. KOO/SKC `cscfeature.xml` 디코딩 결과 `CscFeature_VoiceCall_ConfigRecording` = `RecordingAllowed`
+  - `vendor/etc/vintf/manifest.xml`: 기기 원본 대비 audio 4줄만 6.0, `vendor/lib/hw`에 audio 6.0/2.0 impl만
+  - `fonts/SamsungColorEmoji.ttf`(inode 100979)와 `fonts_95/`(594279) 분리, `fonts/` 쪽 SHA-256이 donor 원본(`a3c7b8db...`)과 일치
+  - `s10-sdhms` 복호화: `siop_default` 10,521 B, DEX 없음. `ssrm_default`, `siop_model`은 `dvfs/` 파일과 바이트 일치
+- zip: `OneROM_Delta_9.0.1.1_20261210_d1xks-sign.zip` 5,129,428,638 B, SHA-256 `d57afc1029b9b8dea0f8decf7414dd071484baccc0aff22c162b6a661497ccf3`, `oneui-9/`로 이동. 이전 zip(20261209)은 그대로 둠
+  - `updater-script` 용량 검사 줄 끝 `== "0" || abort("System partition is smaller than 7 GB: ...")`
+  - 이미지 크기(블록 수 기준, 20261209 대비): system 6,882 MiB(+20), vendor 1,222(+3), product 1,308, prism 123(+57, 한국 HWRDB, media 포함), optics 0.3
+
+## 2026-12-10 00:09 사용하지 않는 파일 삭제 (사용자 지시)
+- 삭제
+  - `oneui-9/OneROM_Delta_9.0.1.1_20261209_d1xks-sign.zip` (4.7G, 20261210 빌드로 대체)
+  - `OneROM/out/target` (11G, make_rom이 매번 work_dir를 새로 만듦)
+  - `OneROM/out/fw/SM-S721N_KOO`의 system, vendor, product, odm, `*_dlkm`, kernel, avb와 그 fs_config/file_context, 메타데이터 (약 14G). 빌드는 prism, optics만 사용
+  - `target/d1xks/patches/product_abilist/sdhms/__pycache__` (23:12 테스트 때 생성), 세션 임시 파일
+- 유지
+  - `out/fw/SM-S721N_KOO`: `prism`, `optics`, 두 파티션의 fs_config/file_context, `.extracted` (`extract_fw`가 다시 추출하지 않도록 유지). 전체 재추출이 필요하면 `run_cmd extract_fw --force`(sudo)
+  - `~/d1xks/firmware/SM-S721N_KOO` tar: `extract_fw`가 BL, AP tar 존재를 검사하므로 유지
+  - Windows Downloads의 Samfw zip은 삭제 시점에 이미 없음
+
+## 2026-12-10 00:16 해상도 설정 오류 원인과 수정 (사용자 보고)
+- 증상 (설치된 20261209 빌드)
+  - 화면 해상도 메뉴에 QHD+, FHD+, HD+가 표시되고 각 픽셀 크기가 실제와 다름
+  - 재부팅 후 FHD+로 바뀌고 DPI가 비정상. 해상도를 다시 선택하면 정상화
+- 기기 상태 (adb)
+  - 패널 모드 1개 `1080x2280`, `ro.sf.lcd_density=420`
+  - `secure display_density_forced=560`, `wm size` 강제값 없음 → 1080x2280에 560dpi (화면 요소가 약 1.33배 커짐)
+  - 부팅 로그: 23:36:27 `DisplayTopology ... new density: 560`. 저장된 강제 DPI만 복원되고 강제 크기(1440x3040)는 복원되지 않음
+- 원인: `target/d1xks/patches/product_abilist`가 QHD 패널(1440x3040)인 S10(beyond1lte)의 다중 해상도 패치를 그대로 포함
+  - `framework.jar/0003-Enable-S10-multi-resolution.patch`: `CoreRune` `FW_SUPPORT_MULTI_RESOLUTION`, `FW_DYNAMIC_RESOLUTION_CONTROL`, `FW_MULTI_RESOLUTION_POLICY`를 true로 고정
+  - `app-overrides/patch-resolution.py`: SecSettings `SecDisplayUtils.setDisplayMode`를 QHD 1440x3040/560, FHD 1080x2280/420, HD 720x1520/280 고정값의 `setForcedDisplaySizeDensity`로 교체
+  - `services.jar/0002-Fix-boot-scaling-jump-and-dpi-shrink.patch`: S10 다중 해상도용 부팅 시 강제 크기 처리 우회. donor `WindowManagerService.applyForcedPropertiesForDefaultDisplay`에서 두 곳 모두 `FW_MULTI_RESOLUTION_POLICY`, `FW_DYNAMIC_RESOLUTION_CONTROL`이 true일 때만 실행되는 분기
+  - Note10 5G 패널은 FHD+(1080x2280). QHD+ 선택 시 1440x3040/560이 강제되고, 재부팅 후 크기만 해제되어 1080x2280/560 상태가 됨
+- 순정 확인
+  - 순정 `floating_feature.xml`에 `SEC_FLOATING_FEATURE_COMMON_CONFIG_DYN_RESOLUTION_CONTROL` 키 없음
+  - 순정 framework `CoreRune`: `FW_DYNAMIC_RESOLUTION_CONTROL = "WQHD,FHD,HD".equals(위 키)` → false. 순정에는 해상도 메뉴 없음
+  - donor S24 FE도 FHD+ 기기라 `SOURCE_HAS_QHD_DISPLAY=false`, d1xks `TARGET_HAS_QHD_DISPLAY=false` → unica 공용 다중 해상도 패치 분기는 원래 실행 안 됨
+- 수정: 위 3개 파일을 `oneui-9/backup/s10-multi-resolution-20261210/`로 이동, `product_abilist/customize.sh`의 `patch-resolution.py` 호출 줄 삭제
+  - 결과: 해상도 메뉴 없음, FHD+ 1080x2280/420 고정 (순정과 같음)
+  - 다른 패치와 겹침 없음 (framework 0004는 `InputRune`, services 0001/0003은 `ActivityTaskManagerService`, `ProcessList`)
+- 기기에 남은 값: 새 빌드를 초기화 없이 설치해도 `display_density_forced=560`은 `/data`에 남음. `adb shell wm density reset` 또는 초기화 필요
+
+## 2026-12-10 00:29 make_rom 9차 성공 (8분 41초, 해상도 패치 제거 반영)
+- 실행: 사용자, 00:20:23 시작(`out/target/d1xks/make_rom-20261210_002023.log`), 00:29:04 zip 생성
+- 로그: 오류 없음. 8차 빌드 로그(`oneui-9/make_rom-d1xks.console`)와 적용 패치 목록 비교 시 빠진 항목은 아래 두 개뿐
+  - `Enable S10 multi-resolution on Android 17` (framework.jar), `Fix boot scaling jump and dpi shrink` (services.jar)
+- 결과물 역컴파일 확인 (work_dir)
+  - framework.jar `CoreRune`: `FW_SUPPORT_MULTI_RESOLUTION`, `FW_DYNAMIC_RESOLUTION_CONTROL`, `FW_MULTI_RESOLUTION_POLICY` 모두 `v4`(= `const/4 v4, 0x0`) → false
+  - services.jar `WindowManagerService`: 해상도 플래그 분기가 donor처럼 `if-eqz` 그대로, `goto` 우회 없음
+  - SecSettings `SecDisplayUtils`: S10 `setDisplayMode`(`s10_resolution` 레이블) 없음. donor와의 차이는 `applyForcedDisplayDensity`의 `.line` 정보와 주사율 문자열(`120`→`60`, `60,120`→`60`, unica 주사율 패치)뿐이며 8차에도 있던 변경
+  - `floating_feature.xml`에 `DYN_RESOLUTION_CONTROL` 키 없음
+- zip: `OneROM/out/OneROM_Delta_9.0.1.1_20261210_d1xks-sign.zip` 5,129,335,228 B, SHA-256 `5c2b78fe7839133abdfe8c93f7590d97e086355c135dee7afda7740dbe108b9d`
+  - `unzip -t` 오류 없음. 파일 목록은 8차 zip과 같음, 크기 차이는 `*.new.dat.br` 4개뿐
+  - 이미지 크기: system 6,882 MiB, vendor 1,222, product 1,308, odm 1 (8차와 같음). updater-script의 모델 검사(`SM-N971N`)와 7 GB 용량 검사 유지
+  - `oneui-9/`의 8차 zip과 이름이 같아 아직 옮기지 않음
+
+## 2026-12-10 00:53 9차 빌드 설치와 첫 부팅 확인
+- 설치: `OneROM/out/OneROM_Delta_9.0.1.1_20261210_d1xks-sign.zip`(SHA-256 `5c2b78fe...8b9d`) sideload, Updater RC=0, 569초. 용량 검사 문법 오류 없이 통과
+- 사용자 TWRP Factory Reset 후 확인(00:45): `/data` F2FS, `/data/property`, `/data/system` 없음
+- 첫 부팅(00:45:43 재부팅, 00:53 확인, uptime 7분)
+  - `ro.csc.sales_code=KOO`, `ro.csc.countryiso_code=KR`, `persist.sys.omc_path=/optics/configs/carriers/single/KOO/conf`, `ro.omc.build.version=S721NOKRFEZJB`
+  - `wm size` 1080x2280, `wm density` 420
+  - SDHMS 실행 유지(pid 5366), `OverheatComplexType` 오류 없음, ISehThermal 연결 성공. `chg_type` 노드 없음(ENOENT) 오류만 반복
+  - logcat crash 버퍼 비어 있음. RescueParty 로그는 `Factory reset disabled status: true` 1줄뿐, 재부팅 없음
+  - 배터리: level 100, health 2(good), 온도 37.8~39.4 °C, USB 충전 상태
+- 빠른 설정 배터리 표시 위치는 사용자 확인 필요
+
+## 2026-12-10 00:56 9차 zip 루트 이동 (사용자 지시)
+- `OneROM/out/OneROM_Delta_9.0.1.1_20261210_d1xks-sign.zip` -> `oneui-9/`, 8차 zip(같은 이름, SHA-256 `d57afc10...97ccf3`) 덮어씀
+- `oneui-9/README.md`: 크기 5,129,335,228 B, SHA-256 `5c2b78fe...8b9d`, 상태 줄에 해상도 설정 반영 추가
+
+## 2026-12-10 00:57 해상도 항목이 남은 원인과 수정 (사용자 보고: 9차에서 "화면 해상도" 항목은 있고 선택 옵션만 없음)
+- 원인: `product_abilist/smali/system/priv-app/SecSettings/SecSettings.apk`에도 S10 해상도 패치가 있었음 (00:16 수정 때 놓침)
+  - `0001-Fix-S10-display-preference-availability.patch`의 `ScreenResolutionPreferenceController.getAvailabilityStatus` 부분: donor `0x3`(UNSUPPORTED_ON_DEVICE)을 `0x0`(AVAILABLE)으로 바꿔 항목을 강제로 표시
+  - `0002-Correct-S10-resolution-choice-labels.patch`: `ScreenResolutionFragment`의 `mScreenResolution`을 `2`(S10 라벨 기준)로 고정
+- 확인: 9차 work_dir SecSettings는 `0x0`, donor S24 FE SecSettings는 `0x3`
+- 수정
+  - `0001`에서 `ScreenResolutionPreferenceController` 부분만 삭제. `HighRefreshRatePreferenceController` 숨김(60Hz 패널)은 유지
+  - `0002`는 `oneui-9/backup/s10-multi-resolution-20261210/smali/system/priv-app/SecSettings/SecSettings.apk/`로 이동, 같은 곳에 수정 전 `0001` 사본 보관
+- `target/d1xks` 전체 검색 결과 남은 해상도 관련 항목 없음 (`settings-native` strings.xml의 OneROM 변경 이력 문구, `ro.sf.lcd_density=420` 설정만 있음)
+- 반영하려면 make_rom 10차 필요
+
+## 2026-12-10 11:39 프레임 드랍 원인 정적 점검 (사용자 보고 11:34: 일상 사용 중 프레임 드랍, 투명 효과(블러) 켜면 심해짐)
+- 기기 미연결(11:34, 11:37 `adb.exe devices` 결과 없음). 9차 `out/target/d1xks/work_dir`와 소스 트리로 점검
+- GPU 사용자 공간 드라이버: `vendor/lib64/egl/libGLES_mali.so`는 순정 HXJ2와 같음(r32p1-01bet2). SurfaceFlinger가 GPU 없이 동작하는 경로가 없으므로 부팅과 화면 표시 자체가 GPU 가속 동작의 근거. 실제 렌더링 엔진 종류는 기기 확인 필요
+- 순정과 다른 그래픽 관련 항목
+  | 항목 | 순정 d1xks | 9차 빌드 | 출처 |
+  |---|---|---|---|
+  | HWUI 렌더러 | `ro.hwui.use_vulkan` 비어 있음(OpenGL) | `ro.hwui.use_vulkan=true`(Vulkan) | `platform/exynos9825/patches/miscs/customize.sh` 67행 (OneROM 9820 모듈) |
+  | SF 셰이더 캐시 사전 컴파일 | 기본(켜짐) | `service.sf.prime_shader_cache=0` | `target/d1xks/patches/product_abilist/customize.sh` 212행, 주석: 사전 컴파일이 만드는 렌더 타깃을 gralloc2가 거부해 SF 중단 |
+  | system `libui.so` | donor Android 17 | Android 16 gralloc2 지원 `libui.so` + `libui_shim.so` | 같은 파일 200~201행 (vendor mapper가 2.1뿐) |
+  | 디스플레이 HAL | 순정 d1xks composer 2.2, allocator 2.0, gralloc, HWC, `libexynosdisplay`, `libacryl` | Note10+(d2s) vendor 빌드로 교체 | `platform/exynos9825/patches/vendor` (ImpulseROM `b975b8c7` "add d2s vendor", 커밋 메시지 "context might broken, needs to be checked later") |
+  | `vulkan.mali.so` | 순정 | d2s 빌드 | 같은 곳 |
+  | 커널 Mali 드라이버 | r32p1-01bet2 (순정 boot.img) | r38p1-01bet0 | `9820_kernel` `exynos9820_defconfig` `CONFIG_MALI_BIFROST_R38P1=y` (ExtremeXT `deef0c48`, M62 gpex 계층). 사용자 공간 r32p1과 버전 다름 |
+  | SF 동기화 | `debug.sf.disable_backpressure=1`만 | `latch_unsignaled=1`, `enable_gl_backpressure=0` 등 | `miscs/customize.sh` 43~51, 239~245행 |
+- 블러 관련
+  - floating_feature `GRAPHICS_SUPPORT_CAPTURED_BLUR`, `PARTIAL_BLUR`, `3D_SURFACE_TRANSITION_FLAG`는 순정과 같음
+  - SF 지원 블러 알고리즘: Gaussian, Kawase, Kawase dual-filtering V2. `debug.renderengine.blur_algorithm`은 `gaussian`, `kawase`만 직접 지정. 기본값은 기기 `dumpsys SurfaceFlinger`의 "Background Blurs Enabled (...)" 줄로 확인 필요
+  - SF 렌더링 엔진 후보: GLES(Ganesh), Vulkan(Ganesh), Vulkan(Graphite). 선택 속성 `debug.renderengine.backend`, `debug.renderengine.vulkan`, `debug.renderengine.graphite`
+- 전기적 특성(GPU 클럭 표, 전압, 거버너 DT 값)은 12-09 14:00 비교대로 순정과 같음. 이번 점검 범위에서 변경 대상 아님
+- 다음 단계: 기기 연결 후 렌더링 엔진 종류, 블러 알고리즘, 프레임 통계(`dumpsys gfxinfo`, `dumpsys SurfaceFlinger`), GPU 클럭 동작, 로그 오류 확인
+
+## 2026-12-10 12:36 프레임 드랍 실기기 측정 결과
+- 기기: 9차 빌드, uptime 11시간 24분(12:23 기준). shell 권한만 사용(`su` 없음)
+- 부하 평균 12~14: cgroup v1 freezer로 얼린 앱 7개(utilityapp, honeyplayplus, goodlock, thermalguardian, multistar, notes, gamehome)의 스레드가 D 상태로 집계된 값. 실제 CPU idle 788%/800%, CPU PSI some avg60 3.5%. 프레임 드랍 원인 아님
+- GPU 가속
+  - SurfaceFlinger: `RE GLES (Ganesh)`, `GLES: ARM, Mali-G76, OpenGL ES 3.2 v1.r32p1-01bet2`. 화면 합성 GPU 가속 정상
+  - HWUI(앱): `Pipeline=Skia (Vulkan)`, `Pipeline Cache: inactive`(Vulkan 파이프라인 캐시 미사용)
+  - GPU sysfs: governor Interactive, 주파수 표 156~754 MHz 9단계(순정과 같음), 모델 `Mali-G76 12 cores`
+  - SF 누적: GPU 합성 5,730 프레임 중 677 프레임 마감 초과(11.8%), HWC 프레임 38,882
+- 알림창 여닫기(`cmd statusbar`) SystemUI 측정
+  | 조건 | 끊김 | 50/90/99 백분위(ms) | Slow UI thread | GPU 99 백분위(ms) | SF GPU 마감 초과/GPU 합성 |
+  |---|---|---|---|---|---|
+  | 투명도 줄이기 0 (1회) | 26.3% | 21/46/133 | 144 | 15 | 4/277 |
+  | 투명도 줄이기 1 (1회) | 26.0% | 23/48/113 | 149 | 18 | 13/282 |
+  | 투명도 줄이기 0 (2회) | 24.1% | 21/46/105 | 138 | 16 | 13/293 |
+  | 투명도 줄이기 1 (2회) | 24.2% | 23/46/97 | 135 | 15 | 14/293 |
+  - 측정 중 GPU: 260 MHz 고정, 평균 사용률 16% (0.1초 간격 120회)
+- atrace(12초, 알림창 3회, SystemUI pid 2116 메인 스레드)
+  - doFrame 318개 중 16.7 ms 초과 63개, 33 ms 초과 13개. p50 8.5, p90 21.6, p99 89.5, 최대 137.2 ms
+  - doFrame 안 메인 스레드 상태: Running 83%, Sleeping 13%, Runnable 4%, D 0%
+  - 실행 코어: CPU4~5(중간 코어) 65%, CPU6~7(큰 코어) 24%, CPU0~3 11%. CPU4/5는 2.4 GHz(최대)에서 실행
+  - 느린 프레임 시간 사용: traversal 941 ms, animation 495 ms, draw-VRI[NotificationShade] 346 ms, Compose recompose 177 ms, measure 167 ms
+  - 결론: 알림창 끊김은 SystemUI 메인 스레드의 CPU 작업량(One UI 9 알림창 레이아웃, 애니메이션) 때문이며 GPU나 블러 때문이 아님
+- 설정 앱 스크롤(스와이프 16회) HWUI 비교, `debug.hwui.renderer` 임시 변경
+  | 렌더러 | 끊김 | 50/90/99 백분위(ms) | GPU 50/90/99 백분위(ms) |
+  |---|---|---|---|
+  | Vulkan 1회 | 0.35% | 24/28/32 | 13/16/19 |
+  | OpenGL 1회 | 0.70% | 19/25/38 | 6/11/13 |
+  | Vulkan 2회 | 0.59% | 21/28/38 | 8/11/15 |
+  | OpenGL 2회 | 0.47% | 19/25/32 | 6/11/12 |
+  - 끊김 비율은 비슷하고, OpenGL이 프레임 시간과 GPU 시간 모두 짧음
+- 최근 앱 화면(홈 ↔ 최근 앱 6회) 런처 측정: 투명도 줄이기 0은 끊김 10.3%/8.9%, 99 백분위 81/61 ms. 1은 8.8%/8.6%, 48/46 ms. 블러가 꼬리 지연(99 백분위)을 늘림
+  - Vulkan 첫 측정에서 GPU 99 백분위 4950 ms(최대 구간) 기록. Vulkan 파이프라인 첫 생성 지연 또는 GPU 시간 측정 오류로 추정, 원인 미확인
+- 반복 오류 (부팅 후 계속)
+  - `vendor.drm-widevine-hal-1-3`: 32비트 바이너리, interpreter `/system/bin/linker`가 64비트 전용 system에 없어 실행 실패. `com.google.android.rkpdapp`이 1초마다 `IDrmFactory/widevine` 재요청 → init 실행 시도 → `sys.init.updatable_crashing=1` → `flags_health_check UPDATABLE_CRASHING`(서버 설정 플래그 초기화) 반복. 4분 30초 로그에서 각 276~323회
+  - `slsi-iva-1-0`(`vendor.samsung_slsi.hardware.iva@1.0-service`, 카메라 IVA): 같은 원인으로 `restarting` 상태 유지
+  - interpreter가 `/system/bin/linker`인 vendor 실행 파일: `bin/wvkprov`, `bin/boringssl_self_test32`, `bin/hw/android.hardware.drm@1.3-service.widevine`, `bin/hw/vendor.samsung_slsi.hardware.iva@1.0-service`, `bin/hw/android.hardware.cas@1.2-service-lazy`
+  - `product_abilist/legacy32/stage-runtime.sh`는 audio, OMX, camera provider만 `s10-linker32`로 바꾸고 위 실행 파일은 대상에 없음. Widevine 의존 `libwvhidl.so`, `liboemcrypto.so`는 순정처럼 `vendor/lib`(32비트)에 있음
+  - `libprocessgroup: Failed to write ... /dev/cpuset/cpus: Permission denied` 44회
+- ART 상태: SystemUI `speed`(first-boot), 런처 `verify`(vdex), 설정 `verify`(first-boot). `pm.dexopt.first-boot=verify`(OneROM 설정), 백그라운드 최적화 미실행 상태
+
+## 2026-12-10 12:49 CPU/GPU 클럭과 스케줄링 정책 점검 (사용자 허락 12:42 기록: 클럭, 스케줄링 정책 개선 방안 모색, 규칙 9 예외)
+- CPU 주파수 표와 거버너: little 442~1,950 MHz, mid 507~2,400 MHz, big 520~2,730 MHz, 모두 schedutil(`up/down_rate_limit_us` 4000, freqvar 표). GPU 156~754 MHz Interactive. 순정 값 그대로
+- **schedtune 미적용 (핵심)**
+  - 커널: `CONFIG_SCHED_TUNE=y`, `CONFIG_SCHED_EMS=y`. `/proc/cgroups`에서 schedtune hierarchy 0(마운트 없음), `/dev/stune` 없음
+  - 순정 Android 12 system: `/system/etc/task_profiles/cgroups_28.json`(schedtune을 `/dev/stune`에 마운트), `task_profiles_28.json`(`MaxPerformance` → schedtune `top-app` 등), `init.rc`가 `/dev/stune/{foreground,background,top-app,rt}` 생성
+  - One UI 9 system: `task_profiles/` 폴더 없음, `init.rc`에 stune 블록 없음. libprocessgroup은 여전히 `ro.product.first_api_level`(28)로 `/etc/task_profiles/cgroups_%u.json`, `task_profiles_%u.json`을 읽음 (`libprocessgroup.so`, `libprocessgroup_setup.so` 문자열 확인)
+  - vendor `init.exynos9825.rc`(순정과 같음) `on init`의 `top-app` boost 5, prefer_idle 1, util_est_en 1, ontime_en 1 등 쓰기가 대상 경로 없이 실패
+  - 커널 `kernel/sched/tune.c` 루트 그룹 기본값 0, `kernel/sched/ems/ontime.c`는 `schedtune_ontime_en(p)`가 0이면 큰 코어 이동 대상에서 제외, `multi_load.c`는 `util_est_en`이 0이면 사용률 추정 미사용
+  - 결과: 앱과 SystemUI를 포함한 모든 스레드가 루트 그룹(부스트 없음, ontime 이동 없음, util_est 없음). 12:34 트레이스에서 SystemUI 메인 스레드가 큰 코어 24%, 중간 코어 65%로 실행된 것과 일치
+  - `/dev/cpuctl` 그룹은 모두 `cpu.shares` 1024, uclamp 파일 없음(4.14 커널). donor 프로필이 쓰는 cpu 그룹은 사실상 효과 없음
+- 사용자 공간 부스트(HyPer HAL `vendor.samsung.hardware.hyper-service`)
+  - `config_vendor.json` 부스트 정의는 순정과 같음(donor 쪽 11개 hint 추가). 로그의 `list :` 빈칸은 표시 형식이며, HAL 덤프에 CPUMinFreq/GPUMinFreq 요청 기록 있음(launcher 2,530,000 등) → 동작
+  - `/sys/power/cpufreq_min_limit`은 ACME가 PM QoS로 직접 반영하므로 `scaling_min_freq`에 나타나지 않음
+  - TABoost(`/dev/cpuctl/top-app/cpu.uclamp.min`), OverLimit(`/sys/devices/system/cpu/cpufreq_limit/*`), `kswapd_perftune_cpumask` 경로는 커널에 없음 (순정 설정에도 같은 항목 있음)
+- 발열 제한(SIOP)
+  - 순정 d1x 모델 AP 구성요소(LRP): `temp="350:380:450:470"`, CPUFreqMax `-1:1378000:1378000:1248000`, GPUFreqMax `-1:377000:377000:260000` → LRP 38.0 °C 이상에서 큰 코어 1,378 MHz, GPU 377 MHz 고정
+  - HyPer 덤프 누적: SDHMS CPUMaxFreq 1,378,000 732초, GPUMaxFreq 377,000 849초
+  - SDHMS SIOP 로그(30초 간격 241개, 01:00~12:47): LRP 38 °C 이상 47개, 모두 01:00~01:16(첫 부팅 직후 설정, 충전 중). 최고 LRP 40.2 °C, AP 57.5 °C. 오전 일상 사용 구간은 38 °C 미만
+  - donor S24 FE 모델(`siop_r12s_s5e9945`): AP 구성요소 SKIN 기준 38/40/42/45 °C 다단계 PID 제어, CPU 최소 하한 1.6/1.536/1.44/1.056 GHz, GPU 최소 하한 500/450/400/252 MHz
+- 확인 못 한 항목: EMS ontime 경계값, `kernel_prefer_perf` 등은 shell 권한으로 읽기 불가(`su` 없음)
+
+## 2026-12-10 12:54 성능 개선 수정 A, B, C (사용자 결정: 진행)
+- 수정 전 사본: `oneui-9/backup/perf-sched-20261210/` (`product_abilist/customize.sh`, `legacy32/stage-runtime.sh`, `miscs/customize.sh`)
+- A. schedtune 복원 (`target/d1xks/patches/product_abilist/system/etc/`, 모듈 `system/` 폴더라 빌드 때 system 파티션에 복사)
+  - `task_profiles/cgroups_28.json`: 순정 HXJ2 파일 그대로(`cmp` 동일). schedtune을 `/dev/stune`에 마운트
+  - `task_profiles/task_profiles_28.json`: 순정 파일 기준. JoinCgroup 프로필마다 schedtune 동작 뒤에 donor의 cpu 그룹 동작을 이어 붙임
+    - donor 전용 프로필에 schedtune 그룹 추가: `HighPerformanceWI`·`SystemServicePerformance` → foreground, `ServicePerformance`·`MidgroundProcess` → 루트(""), `Dex2oatPerformance` → background (donor 동작 유지)
+    - 이유: schedtune 동작이 없는 프로필로 옮겨진 프로세스가 이전 schedtune 그룹(예: top-app)에 남는 것 방지
+    - `CpuPolicySpread`/`Pack`은 순정 `STunePreferIdle` 그대로 (donor uclamp 파일은 4.14 커널에 없음)
+  - `init/init.d1xks-schedtune.rc`: `on init`에서 `/dev/stune/{foreground,background,top-app,rt,camera-daemon,nnapi-hal}` 생성, `tasks`·`cgroup.procs` system 소유 0664
+    - 그룹별 값(top-app boost 5, prefer_idle 1, util_est_en 1, ontime_en 1 등)은 순정 vendor `init.exynos9825.rc`가 기록
+- B. 32비트 vendor 실행 파일 (`legacy32/stage-runtime.sh`, `product_abilist/customize.sh`)
+  - 대상: `bin/hw/android.hardware.drm@1.3-service.widevine`, `bin/hw/vendor.samsung_slsi.hardware.iva@1.0-service`, `bin/hw/android.hardware.cas@1.2-service-lazy`, `bin/wvkprov`
+  - 순정 vendor 바이너리의 interpreter를 `/vendor/bin/s10-linker32`, rpath를 `/vendor/lib/s10-runtime32`로 바꾸고 의존 라이브러리를 s10-runtime32에 추가
+  - 같은 경로에 설치, SELinux 라벨은 `vendor_file_contexts` 값(`hal_drm_default_exec`, `hal_camera_default_exec`, `hal_cas_default_exec`, `wvkprov_exec`)
+  - 단독 시험(순정 HXJ2 펌웨어, 출력 scratchpad): 284개 라이브러리 staging 성공, `libwvhidl.so`, `liboemcrypto.so` 포함, 4개 실행 파일 interpreter/rpath 변경 확인
+- C. HWUI 렌더러 (`platform/exynos9825/patches/miscs/customize.sh`)
+  - `ro.hwui.use_vulkan` `true` → `false` (빈 값의 기본 해석에 기대지 않도록 명시)
+  - OneROM 설정의 Vulkan 토글(`VulkanPreferenceController`, `persist.sys.unica.vulkan` 기본 true, 토글 시 `debug.hwui.renderer`만 변경되어 재부팅 시 사라짐) 대응
+    - system `persist.sys.unica.vulkan=false` 기본값 추가
+    - `miscs/system/etc/init/init.d1xks-hwui.rc`: 이 속성 값에 따라 부팅 때 `debug.hwui.renderer`를 `skiavk`/`skiagl`로 설정
+
+## 2026-12-10 13:30 make_rom 10차 결과
+- 첫 실행(12:55:08 시작, 13:11:31 완료, 16분 23초): `--debug`로 실행한 판단 착오. 9차는 릴리스 빌드였음(9차 로그의 "Debug USB" 줄은 모듈 속성 파일 적용분)
+  - 디버그 빌드 차이: `ro.adb.secure=0`, `persist.log.semlevel=0xFFFFFFFF`(삼성 로그 전체 출력), 각 파티션 `persist.sys.usb.config`에 adb, zip 미서명
+  - 결과 zip(5,133,944,685 B) 삭제
+- 재실행(13:12:06 시작, 13:28:54 완료, 16분 48초): `DEBUG=false`, `make_rom -f`. 로그 `out/target/d1xks/make_rom-20261210_131206.log`, 콘솔 `oneui-9/make_rom-d1xks-10.console`
+  - 로그 오류 없음. 새 파일 5개는 "No fs_config/file_context entry found ... Using default" 경고 후 기본값 적용
+- work_dir 확인
+  - A: `system/etc/task_profiles/cgroups_28.json`, `task_profiles_28.json` 소스와 바이트 일치. 라벨 `cgroup_desc_file`, `task_profiles_file` (Android 17 `plat_file_contexts`의 `cgroups_[0-9]+.json`, `task_profiles_[0-9]+.json` 항목과 같음, `domain` 읽기 허용). `init.d1xks-schedtune.rc` `system_file`
+  - SELinux: `genfscon cgroup` → `cgroup`. `base_typeattr_409`, `vendor_init`, `init`에 cgroup 파일 쓰기 허용. 기기 Enforcing
+  - B: 4개 실행 파일 interpreter `/vendor/bin/s10-linker32`, RUNPATH `/vendor/lib/s10-runtime32`, 라벨 `hal_drm_default_exec`, `hal_camera_default_exec`, `hal_cas_default_exec`, `wvkprov_exec`. s10-runtime32에 `libwvhidl.so`, `liboemcrypto.so`
+  - C: vendor `ro.hwui.use_vulkan=false`(순정 빈 줄 51행은 그대로, 208행이 뒤에서 덮어씀), system `persist.sys.unica.vulkan=false`, `init.d1xks-hwui.rc`
+- 결과: `OneROM/out/OneROM_Delta_9.0.1.1_20261210_d1xks-sign.zip` 5,134,817,842 B, SHA-256 `61892d4d09a3dce00b0b5fb5b16996e93e7da335e6b701079589acba63214135`, `unzip -tq` 오류 없음
+- 설치 후 확인 항목
+  - `/proc/cgroups` schedtune hierarchy 0이 아님, `/dev/stune/top-app/schedtune.boost` 5, SystemUI와 런처가 `/dev/stune/top-app/tasks`에 있음
+  - `init.svc.slsi-iva-1-0` running, `flags_health_check` 반복 없음, Widevine 서비스 등록
+  - `dumpsys gfxinfo` `Pipeline=Skia (OpenGL)`, 알림창 측정(12:31 기준 끊김 24~26%)과 비교
+
+## 남은 일 (2026-12-10 00:57 기준)
+1. 9차 설치 후 남은 확인: 빠른 설정 배터리 표시 위치, 통화 녹음 (부팅, KOO, SDHMS, wm size/density는 00:53 확인 완료)
+   - 해상도 항목 제거(00:57)는 9차 zip에 없음. make_rom 10차 후 설치. 확인 항목: 디스플레이 메뉴에 화면 해상도 항목 없음
+2. 실기기 확인: 순정 dtbo와 새 커널 dtb의 오버레이 적용, 순정 HIDL health/thermal/power HAL이 One UI 9에서 동작하는지
+3. 검증 필요: 잠금화면 dimens(S10 값), legacy32 스테이징이 9825 vendor에서 성공하는지, 9825 vendor의 audio.service와 legacy32 audio.service 중복
+4. git 워크플로 정리 후 저장소 다시 등록 (`OneROM/.git` 없음, 커널은 로컬 브랜치 `d1xks-stock-electrical`)
+
+## 2026-12-10 14:46 Samsung Cloud 동기화 복구 - knoxpatch One UI 9 포팅
+
+### 배경
+- 커스텀 롬에서 Samsung Cloud 강화된 데이터 보호(E2EE)/FMM 동기화가 막힘. 이를 푸는 패치가 KnoxPatch(salvogiangri)
+- KnoxPatch README는 Samsung Pass/Wallet을 미지원(TEE 내부라 소프트웨어로 못 속임)으로 명시. Samsung Cloud는 지원
+- 유지되는 소스는 UN1CA `sixteen`(One UI 8)의 `unica/mods/knoxpatch`. One UI 9 포팅본은 공개 트리에 없음(OneROM seventeen/seventeenqpr2, UN1CA/ExtremeROM 전부 확인, knoxpatch는 구 Ocin4ever One UI 7판이고 disable됨)
+
+### 핵심 근거
+- 도너 KmxService(`out/fw/SM-S721B_EUX`, ver 2.0.17.2200) 디코드: `RootOfTrust.<init>(ASN1Encodable)`이 bouncycastle ASN1 시퀀스(=TEE 키 증명 인증서)에서 `mVerifiedBootState`를 파싱. `getVerifiedBootState()`는 그 필드를 반환
+- 즉 verified boot 상태는 TEE가 서명한 인증서에서 옴. rezetprop의 prop 스푸핑(`ro.boot.verifiedbootstate=green` 등)으로는 못 바꿈 → 판정 메서드 자체를 덮어써야 함(knoxpatch가 필요한 이유)
+
+### 충돌/제약 (조사 결과)
+- OneROM `deknox`(Nuke Knox)가 knoxpatch보다 먼저(d<k) 실행되며 Knox Matrix 스택(KmxService, fabric_crypto, FKeyMaster)을 삭제. 그러면 knoxpatch의 KmxService 패치가 `-f` 가드에서 건너뛰어짐. 실제 10차 빌드 work_dir에 KmxService 없음 확인. UN1CA의 deknox는 이들을 삭제하지 않음(OneROM이 추가한 삭제)
+- UN1CA knoxpatch의 git 패치는 One UI 9에 안 맞음: `framework.jar` SystemProperties 훅은 OneROM appspoof의 CrewSpoof 훅과 충돌, `services.jar` ICD 우회(7파일 라인 고정 diff)는 컨텍스트 불일치, `knoxsdk.jar` getAPILevel은 One UI 8 값 39 하드코딩(One UI 9=41)
+- 빌드 중 `GET_GALAXY_STORE_DOWNLOAD_URL com.samsung.android.kmxservice`는 `Application is not allowed to use stubDownload` 반환 → UN1CA의 KmxService 다운로드 단계 사용 불가. 도너 번들 apk를 그대로 패치
+
+### 적용한 변경 (1차, Samsung Cloud 집중, 빌드 안전)
+- `unica/mods/deknox/customize.sh`: Knox Matrix 삭제 10줄 주석 처리(fabric_crypto, fabric_crypto.rc, FabricCryptoLib.xml/jar, kmxservice 권한 xml, vintf manifest, cryptod/fkeymaster so, KmxService). 나머지 Knox bloat 삭제(DualDAR, HDM, SEM, KnoxGuard 등)는 유지
+- `unica/mods/knoxpatch/`: `disable`와 구 Ocin4ever smali 패치 제거. `module.prop`, `customize.sh` 재작성
+  - SMALI_PATCH 12개(전부 메서드 시그니처 매칭이라 라인 고정 git 패치보다 견고):
+    - `samsungkeystoreutils.jar` AttestParameterSpec `isVerifiableIntegrity()Z` → true
+    - KmxService RootOfTrust 3클래스 `getVerifiedBootState()I`→0, `isDeviceLocked()Z`→true
+    - KmxService IntegrityStatus common/sdk `getStatus()I`→0, common/fabrickeystore/sdk `isNormal()Z`→true
+  - 클래스가 들어가는 dex(smali/ vs smali_classes2/)가 apk마다 달라, 경로 하드코딩 대신 디코드 후 `ls smali*/...`로 실제 경로를 찾는 `KP_FIND` 헬퍼 사용(도너 KmxService는 smali_classes2, samsungkeystoreutils는 smali)
+
+### 검증
+- OneROM `scripts/utils/smali_utils.sh`를 소스해 디코드한 One UI 9 바이너리에 실제 SMALI_PATCH를 실행하는 하네스 작성. 12개 패치 전부 적용 성공, LOGE 없음. instance 메서드에 `.locals 0` + `const/4 p0, X` + `return p0` 정상 생성 확인
+
+### 제외(2차 후보, Samsung Cloud가 여전히 안 되면 추가)
+- `framework.jar`/`knoxsdk.jar` KnoxPatchHooks 레이어(scpm용 ro.build.type 스푸핑, EDM API 레벨). SystemProperties 훅은 appspoof와 병합 필요, classes6 메서드 수 65022로 dex 한도(65536) 근접 위험
+- `services.jar` ICD 증명 재작성 7파일 패치(주로 키스토어 증명/Pass/엔터프라이즈용). `isDeviceRootKeyInstalled`는 One UI 9에서 `Injector.smali`로 이동(경로도 다름)
+- Pass/DualDAR용 `DarManagerService.checkDeviceIntegrity`/`isDeviceRootKeyInstalled`, `StorageManagerService.isRootedDevice`(범위 제외)
+
+### 남은 일
+1. make_rom 재빌드 후 실기기 설치: Samsung Cloud 로그인 → 강화된 데이터 보호/자동 동기화 동작, FMM 등록 확인. CSC 변경 이력 있으면 data wipe 필요
+2. 안 되면 2차(KnoxPatchHooks 레이어 또는 ICD 패치) 추가 검토
+
+## 2026-12-10 15:08 make_rom 11차 결과 (knoxpatch 포팅 반영)
+- 실행: 14:59:03 시작, 15:07:58 완료(8분 54초). `source buildenv.sh d1xks; DEBUG=false bash scripts/make_rom.sh -f`(릴리스). 콘솔 `oneui-9/make_rom-d1xks-11.console`
+- 결과: `OneROM/out/OneROM_Delta_9.0.1.1_20261210-1_d1xks-sign.zip` 5,151,062,779 B, SHA-256 `0c20f1ca28b99adcc2e699c419b1e0cea6022920f82dfb6baf979d3bb3608fbc`, `unzip -tq` 오류 없음
+  - 같은 날짜 zip이 있어 파일 이름에 `-1`이 붙음. 10차 zip(`..._20261210_d1xks-sign.zip`)은 그대로 남음
+- 콘솔 경고: `Can't open /vendor/lib/s10-runtime32/...` 284줄, 10차와 같은 수(legacy32 staging의 기존 경고)
+- knoxpatch: `ro.config.iccc_version` 삭제, `wlan.wfd.hdcp=disable`, samsungkeystoreutils `isVerifiableIntegrity` 1개 + KmxService RootOfTrust/IntegrityStatus 11개 적용. KmxService 재빌드, 서명
+- deknox: KmxService, FabricCryptoLib.jar/xml, kmxservice 권한 xml 유지 확인
+- 확인된 제약: `target/d1xks/patches/product_abilist/customize.sh:315-319`(beyond1lte에서 가져온 블록)가 `fabric_crypto`, `fabric_crypto.rc`, `fabric_crypto_manifest.xml`, fkeymaster cpp/ndk so를 따로 삭제
+  - 원인: 기기 vendor에 `vendor.samsung.hardware.security.fkeymaster` HAL이 없음(vendor에는 keymaster 4.0, drk 2.0, sem, skpm만 있음). fabric_crypto는 이 HAL을 쓰는 Knox Matrix 데몬
+  - 따라서 KmxService는 있지만 fabric_crypto 경로는 동작하지 않음. Samsung Cloud 동기화가 fabric_crypto 없이 되는지는 실기기 확인 필요. 이번 빌드에서는 이 블록을 바꾸지 않음
+- 설치 후 확인 항목: Samsung Cloud 로그인 → 강화된 데이터 보호/자동 동기화, FMM 등록, `logcat | grep -i kmx` 오류. 10차 확인 항목(schedtune, IVA/Widevine, HWUI)도 이 zip으로 함께 확인
+
+## 2026-12-10 15:54 11차 설치와 첫 부팅 확인
+- 설치: 9차 실행 중이던 기기에 data 유지 설치(CSC 같은 KOO). `adb.exe reboot recovery` → TWRP sideload 상태(15:34:49) → `adb.exe sideload`(15:34:53~15:44:35, Total xfer 1.00x), Updater RC=0, 설치 580초, cache 포맷
+- 첫 부팅: 15:44:51 재부팅, 15:46:22 `sys.boot_completed=1`. `ro.build.display.id` `OneROM Delta 9.0.1.1 (d1xks) (S721BXXSFEZJ1) 20261210`, `ro.csc.sales_code=KOO`
+- 15:52~15:53 adb 연결이 한 번 끊김. uptime 8분으로 재부팅은 아님. 부하 평균 11~12는 9차(14시간 가동)와 같은 수준
+
+### 10차 변경(A, B, C) 확인
+- A: `/proc/cgroups` schedtune hierarchy 5. top-app `prefer_idle 1`, `util_est_en 1`, `ontime_en 1`, foreground `util_est_en 1`, `ontime_en 1`. SystemUI는 top-app, 런처는 foreground
+  - top-app `schedtune.boost`는 0. vendor `init.exynos9825.rc:46`이 5를 쓰지만 부팅 후 0으로 읽힘(부팅 1분, 1분 20초 후 모두 0). 다른 경로(perf HAL 등)가 다시 쓰는지 추가 확인 필요
+- B: `android.hardware.drm@1.3-service.widevine`(pid 1291), `vendor.samsung_slsi.hardware.iva@1.0-service`(pid 1362) 실행, lshal에 widevine `IDrmFactory`/`ICryptoFactory` 등록. `init.svc.slsi-iva-1-0=running`
+- C: `ro.hwui.use_vulkan=false`, `persist.sys.unica.vulkan=false`, `debug.hwui.renderer=skiagl`
+
+### knoxpatch 결과 (문제 2건)
+1. KmxService 서명 변경으로 인한 크래시
+   - 15:47:05 `KmxServiceReceiver.setForceUpdateVerifierFlag`에서 `NullPointerException`(Boolean null), 이후 15:54까지 재발 없음
+   - 직전 로그: `hiddenapi: Accessing hidden method UserInfo->isSecureFolder()Z ... domain=platform, api=blocked) from ... (domain=app) ... denied`
+   - 원인: knoxpatch가 apk를 디코드, 재빌드해서 빌드 서명 단계가 AOSP 테스트 키로 다시 서명. 도너 KmxService와 `framework-res.apk`는 Samsung 플랫폼 인증서(SHA-256 `34df0e7a...0a42`), 빌드 결과 KmxService는 AOSP 테스트 키(`c8a2e9bc...2ab8`). 플랫폼 서명이 아니어서 hidden API 도메인이 `app`으로 바뀜
+2. Samsung Cloud 앱이 자체 KmxSdk로 판정
+   - `com.samsung.android.scloud`(pid 5392) 안에 KmxSdk v2.0.18이 들어 있어, KmxService가 아니라 앱 안에서 키 증명 인증서를 직접 해석
+   - 로그: `Verified boot state : Unverified`, `ROT : VerifiedBootState is invalid`, `certificate chain verification failed.`, `1-1| FAIL to Get SAK UID.`, 이어서 `Re-register is required due to e2eeType changed`
+   - 증명 인증서의 OS Patch Level은 202308(TEE가 보고하는 기기 값)
+   - 따라서 KmxService 패치만으로는 Samsung Cloud의 판정을 바꾸지 못함
+   - Samsung Cloud 앱을 같은 방식(smali 수정 후 재서명)으로 고치면 서명이 바뀜. 증명 인증서의 Attestation Application ID에 앱 서명 digest(Samsung `34DF0E7A...`)가 들어가므로 재서명은 서버 쪽 검증에도 영향 가능
+
+### 남은 일 (2026-12-10 15:54 기준)
+1. 사용자 실기기 확인: Samsung Cloud 로그인 → 강화된 데이터 보호/자동 동기화, FMM 등록
+2. 동기화가 안 되면 방식 재검토: 재서명 없는 방식(프로세스 안 후킹) 또는 KmxService 플랫폼 서명 문제 대응. 결정은 사용자
+3. top-app `schedtune.boost` 0 원인 확인
+
+## 2026-12-10 16:04 Samsung Cloud E2EE 심층 확인 1차 (사용자 지시 15:58, 루트 전)
+- 사용자 정보: ExtremeROM One UI 7에서도 E2EE가 동작하지 않았음. 패치가 outdated일 가능성
+- 분석 대상: 기기 `/data/app`의 Samsung Cloud(`com.samsung.android.scloud`, Galaxy Store 업데이트본), SCPM(`com.samsung.android.scpm` 9.0.09.2, data/app). scratchpad에서 baksmali로 디코드
+
+### Samsung Cloud 앱 내장 KmxSdk(v2.0.18)
+- `com/samsung/android/kmxservice/sdk/util/k.g(Certificate[], byte[])`: 키 증명 체인 검사. challenge 일치 → 하드웨어 키 → `h.c`(VerifiedBootState) 0 → `h.b`(deviceLocked) true → 루트 인증서 검증 순서. 실패 시 `ROT : VerifiedBootState is invalid` 또는 `ROT : Device is unlocked`
+- 실패하면 SAK UID를 KmxService에서 받는 대체 경로 사용(`VC :201702200` 로그 뒤 `getSAKUid` 값). KmxService가 있어야 이 경로가 동작
+- 인증서 내용은 TEE가 서명하므로 기기 쪽 패치로 바꿀 수 없음
+
+### SCPM KPS 거부
+- `KpsPackageChecker`(`com/samsung/scpm/pam/kps/d0`): 허용 서명 목록 `g0.a`(HashMap)가 비어 있으면 `signatures is empty`, 이어서 Samsung 서명(`34df0e7a...`)인 scpm, scloud도 `signature is not allowed` → `rcode 80100000 Unauthorized`
+- 목록은 `ScspKps.getConfigurations()`의 `KpsAppVo.signatures`로 채워짐(서버 설정). 같은 시각 SCPM `identity/v2/user/register`가 IOException으로 실패해 목록을 못 받은 상태
+
+### 네트워크
+- 기기가 비행기 모드(`airplane_mode_on=1`, `wifi_on=3`, `Active default network: none`)
+- 부팅 이후 SCPM, Samsung Cloud의 서버 요청(user/register, challenge, EDP 정책, E2EE 상태)이 모두 `60000004 IOException`, `60000001 No network`로 실패. 위 KPS 거부도 이 영향일 수 있어 네트워크 연결 후 재확인 필요
+
+### 서버 쪽 증명
+- Samsung Cloud attestation 플러그인(`com/samsung/scsp/plugin/attestation/`): `ChallengeGenerator`가 서버에서 challenge를 받고, `SakAttestationProvider`(Samsung 증명 키)/`GakAttestationProvider`(Google 증명 키)로 키 증명 후 `AttestationExecutor.encode`가 인증서 체인을 Base64로 만들어 등록 요청에 담음
+- 서버가 이 체인의 RootOfTrust(verified boot 상태 Unverified, 잠금 해제)를 직접 검사한다면 기기 쪽 smali 패치로는 우회 불가. knoxpatch(KmxService/samsungkeystoreutils 반환값 변경)는 이 단계에 관여하지 않음
+- 서버 응답 코드는 네트워크 연결 후 확인 필요
+
+## 2026-12-10 16:10 Samsung Cloud E2EE 심층 확인 2차 (네트워크 연결 후)
+- 루트: `adb root`는 릴리스 빌드라 거부, shell에 KernelSU Next su 미허용. 아래 확인은 루트 없이 진행
+- 재현: 16:06 SCPM, Samsung Cloud 강제 종료 후 `am start -a com.samsung.android.scloud.app.activity.LAUNCH_EDP_SKS_MAIN`(향상된 데이터 보호 화면)으로 서버 흐름 시작
+
+### 결과 (16:07:00~16:07:02 로그)
+1. KPS 서명 허용 목록: 네트워크 연결 후 정상 로드. `requestKeySync` 1단계 `result = 1, rcode = 20000000`. 1차의 `signatures is empty`, `80100000`은 네트워크 없음 때문이었음
+2. 서버 `POST /kps/v2/manage/check-essential` 응답: `{"rcode":40305002,"rmsg":"fabric key distribution required"}`
+3. 이어서 KmxService `E2eeService.getMemberKeyPQC` → `FabricKeyStoreImpl` → `FabricCrypto.existKey`에서 `IFabricCryptoService` null로 NPE → SCPM `rcode 90005001 KMX ERROR` → Samsung Cloud `Service key sync was failed`
+4. 화면(스크린샷 `oneui-9/backup/screen-edp.png`): "백업 및 동기화된 데이터 암호화됨 ... 향상된 데이터 보호 기능을 사용하고 있습니다. 암호화 설정을 확인하거나 변경하려면 One UI 5.1.1 이상이 설치된 기기가 필요합니다." 계정은 이미 E2EE 사용 중이고, 이 기기는 E2EE 참여 기기로 인정되지 않음
+
+### 원인: Knox Matrix fabric key 하드웨어 기반 없음
+- `IFabricCryptoService`는 system 데몬 `fabric_crypto`가 제공. `target/d1xks/patches/product_abilist/customize.sh:315-319`가 이 데몬을 삭제(11차 결과 절 참고)
+- `fabric_crypto`는 vendor AIDL HAL `vendor.samsung.hardware.security.fkeymaster`(`ISehFkeymaster`)가 필수. 바이너리에 `Check failed: fKeymaster`
+- 도너(SM-S721B) `vendor/bin/vendor.samsung.hardware.security.fkeymaster-service`는 TEE 앱 UUID `00000000-0000-0000-0000-4662436b6d52`("FbCkmR", fabric keymaster)에 `TEECS_OpenSession`으로 연결. 이 TEE 앱은 도너 `vendor/tee/`에 있고 순정 d1xks `vendor/tee/`에는 없음
+- TEE 앱은 SoC별 TEEgris 버전과 서명에 묶여 있어 Exynos 2400용 파일을 Exynos 9825에 옮겨 쓸 수 없음. 따라서 fkeymaster HAL, fabric_crypto, fabric key 발급 모두 이 기기에서 불가
+- 결론: 향상된 데이터 보호(E2EE)는 기기 TEE 기능(fabric key)이 필요하고, Note10의 TEE에는 이 기능이 없음. 부트로더 잠금/verified boot 우회 패치(knoxpatch)와 무관하게 동작 불가. ExtremeROM One UI 7에서 안 된 것도 같은 원인으로 판단
+
+### knoxpatch 변경의 효과
+- KmxService smali 패치(RootOfTrust/IntegrityStatus)는 위 흐름에 영향 없음. 반대로 재서명 때문에 부팅 때 1회 크래시(15:47 기록)
+- KmxService 자체는 Samsung Cloud 내장 KmxSdk의 SAK UID 대체 경로(`getSAKUid`)에 쓰임
+
+### 남은 일 (2026-12-10 16:10 기준)
+1. knoxpatch/deknox 변경 처리 방향 결정(사용자): 11차 상태 유지, KmxService만 유지하고 smali 패치 제거(Samsung 서명 유지), 10차 상태로 되돌림 중 선택
+2. E2EE 없이 쓰려면 계정의 향상된 데이터 보호를 지원 기기에서 끄는 방법뿐(기기 쪽 해결 불가)
+3. top-app `schedtune.boost` 0 원인 확인(15:54 절)
+
+## 2026-12-10 16:30 보안 폴더, 향상된 데이터 보호 메뉴 "루팅된 기기" 차단 수정 (사용자 지시 16:12)
+- 사용자 판단: E2EE 미작동은 불가피(Note10 공식 One UI 4.1, E2EE는 One UI 5.1.1 이상). 메뉴 진입 차단만 수정
+
+### 원인
+- 향상된 데이터 보호(SCPM `com.samsung.scpm.pdm.e2ee.view.MainActivity`): 화면 "보안을 위해 루팅되거나 허가되지 않은 방법으로 수정된 폰에서는 향상된 데이터 보호 설정을 사용할 수 없습니다."
+  - `MainActivityViewModel.getDeviceIntegrity` → SCPM 내장 KmxSdk `d3/e`: `ro.build.type`이 user면 `k.b()` 실행, 아니면 `This is not USER binary. Skip check integrity`
+  - `k.b()`: `AttestParameterSpec.Builder.setDeviceAttestation(true).setVerifiableIntegrity(true)` → `AttestationUtils.attestDevice` → keystore2 `add_attestation_parameters : attestDevice()` → skeymint `errorCode : -66`(`CANNOT_ATTEST_IDS`) → 결과 2147483647 → `deviceIntegrityLive is false. Rooting device?`
+- 보안 폴더(`com.samsung.knox.securefolder` 2.0.30.32): 화면 "폰에 승인되지 않은 소프트웨어가 설치되어 있어 보안 폴더를 사용할 수 없습니다."(`sf_creation_failed_by_rooted_device_message`)
+  - `WelcomeViewModel.onClickContinue` → `isCompromisedDevice()`: `IDarManagerService.isKnoxKeyInstallable()`(`verifyDeviceIntegrity`)와 `isDeviceRootKeyInstalled()` 중 하나라도 false면 차단
+  - services.jar `DarManagerService.checkDeviceIntegrity`: `KnoxTestKey` 증명 인증서의 Integrity Status를 읽음. 로그 `TrustBoot : Abnormal`, `Warranty : Abnormal`, `ICD : Abnormal`, `Kernel Status : Abnormal`, `EM Token status : false` → false
+  - 기기 속성(`ro.boot.warranty_bit=0`, `verifiedbootstate=green`)은 이미 정상값이지만 TEE 서명 값이라 무관
+
+### 수정 (UN1CA sixteen knoxpatch와 같은 방식, 수정 전 사본 `oneui-9/backup/knox-sf-scpm-20261210/`)
+- `unica/mods/knoxpatch/customize.sh`: services.jar SMALI_PATCH 3개
+  - `DarManagerService.checkDeviceIntegrity([Ljava/security/cert/Certificate;)Z` → true
+  - `DarManagerService.isDeviceRootKeyInstalled()Z` → true
+  - `StorageManagerService.isRootedDevice()Z` → false (flash.locked와 su 파일 검사)
+- `platform/exynos9825/patches/appspoof/port_appspoof.py`: 기존 CrewSpoof(SystemProperties/SemSystemProperties.get 훅, Instrumentation.newApplication 훅)에 `sScpm` 필드 추가. `apply()`에서 패키지가 `com.samsung.android.scpm`이면 표시, `prop()`에서 표시된 프로세스의 `ro.build.type`만 `eng` 반환
+  - KmxSdk는 리플렉션으로 `android.os.SystemProperties.get(String)`을 호출하므로 훅 적용됨. 다른 프로세스 영향 없음
+  - UN1CA KnoxPatchHooks의 `sSpoofBuildTypeProp`(SCPM만 eng)과 같은 동작
+
+### make_rom 12차 (사용자 요청 없이 시작한 빌드, 16:19 지시 후 전역 규칙 11 추가)
+- 16:19:29 시작, 16:28:55 완료(9분 26초), 릴리스. 콘솔 `oneui-9/make_rom-d1xks-12.console`
+- 로그: `+ ro.build.type=eng for: com.samsung.android.scpm`, knoxpatch services.jar 3개 반환값 교체. `Can't open` 경고 284줄(11차와 같음), 공간 부족 오류 없음
+- 결과물 확인(work_dir 디컴파일): `DarManagerService.checkDeviceIntegrity`/`isDeviceRootKeyInstalled` `const/4 p0, 0x1; return p0`, `StorageManagerService.isRootedDevice` `const/4 v0, 0x0; return v0`, framework.jar classes7 `CrewSpoof.prop` 첫 분기 `sScpm` → `ro.build.type` → `"eng"`
+- zip: `OneROM/out/OneROM_Delta_9.0.1.1_20261210-2_d1xks-sign.zip` 5,151,173,652 B, SHA-256 `c428e185fe55eee94062d2228d08a393ab0408401f92648c39918f800758c993`, `unzip -tq` 오류 없음
+- 설치 후 확인 항목: 설정 > 보안 > 보안 폴더 생성 화면에서 차단 대화상자 없음, 향상된 데이터 보호 메뉴에서 루팅 안내 없음(E2EE 자체는 fabric key 부재로 계속 불가), logcat `isCompromisedDevice() - This device is normal state`
+
+### 남은 일 (2026-12-10 16:30 기준)
+1. 12차 설치 여부 사용자 결정
+2. knoxpatch KmxService smali 패치 처리 방향 사용자 결정(16:10 절 1번)
+3. top-app `schedtune.boost` 0 원인 확인
+
+## 2026-12-10 16:59 KmxService 패치 제외(사용자 결정), 12차 설치와 보안 폴더 확인
+### KmxService (사용자 결정: 2번, 유지하고 smali 패치 제외)
+- `unica/mods/knoxpatch/customize.sh`: KmxService RootOfTrust/IntegrityStatus SMALI_PATCH 11개 블록 삭제. 남은 패치는 samsungkeystoreutils `isVerifiableIntegrity`, services.jar 3개. 머리 주석에 제외 이유(재서명 크래시, fabric key 부재로 E2EE 불가) 기록. `module.prop` 설명 갱신
+- `unica/mods/deknox/customize.sh`: Knox Matrix 주석을 KmxService 원본 유지 이유로 갱신(동작 변화 없음)
+- 수정 전 사본: `oneui-9/backup/kmx-smali-20261210/`
+- 빌드 없음(전역 규칙 11). 12차 zip에는 KmxService 패치가 남아 있음
+
+### 12차 설치
+- 9차 이후 같은 KOO CSC라 data 유지. `adb.exe reboot recovery` 후 sideload 모드가 자동으로 켜지지 않아 `adb shell twrp sideload`로 진입(16:39:07)
+- 전송 16:39:10~16:48:41(adb exit 0, Total xfer 1.00x). 이후 기기가 sideload 상태로 남았다가 16:52:47 recovery로 복귀, TWRP가 재시작되어(uptime 29초, `sec_reset.reset_reason=5`) `/tmp/recovery.log`와 `/cache/recovery/last_log`에 설치 기록 없음
+- 설치 완료 판단 근거: system 파티션 `services.jar`, `framework.jar` SHA-256이 12차 work_dir과 일치, `boot`/`up_param` 파티션이 zip의 `boot.img`/`up_param.bin`과 일치, `/data/dalvik-cache` 비워짐(updater 마지막 단계 cleanup.sh 실행)
+- 첫 부팅: 16:53:38 재부팅, 16:55:09 `sys.boot_completed=1`
+
+### 확인 결과
+- 보안 폴더: 설정 > 보안 및 개인정보 보호 > 기타 보안 설정 > 보안 폴더 > 계속에서 차단 대화상자 없이 "보안 폴더 만들기" 진행. `pm list users`에 `UserInfo{150:Secure Folder:61010} running`. 잠금 방식 설정 화면(`LockTypePreferenceActivity`)에서 중단(사용자 선택 필요)
+  - 판정만 확인하려 했으나 "계속" 이후 생성이 자동으로 진행됨. 생성 중단 시 상태 손상 우려로 끝까지 대기
+- KmxService 크래시 2회(16:55:58, 16:57:56). 12차 zip의 KmxService 패치 때문이며 다음 빌드에서 제거
+- 향상된 데이터 보호 메뉴: 보안 폴더 설정 화면이 열려 있어 아직 확인 안 함
+
+### 남은 일 (2026-12-10 16:59 기준)
+1. 사용자: 보안 폴더 잠금 방식 설정(또는 취소) 후 향상된 데이터 보호 메뉴 진입 확인
+2. 다음 빌드(사용자 지시 시)에 KmxService 패치 제외 반영
+3. top-app `schedtune.boost` 0 원인 확인
+
+## 2026-12-10 17:02 향상된 데이터 보호 메뉴 "Knox Matrix에서 응답이 없음" (사용자 보고 17:00)
+- 사용자 확인: 보안 폴더 동작
+- 향상된 데이터 보호 메뉴: 루팅 안내 대신 "Knox Matrix에서 응답이 없음 / 이 문제가 지속되면 삼성 멤버스로 문의하여 도움을 받으세요." 화면
+- 로그(SCPM pid 15572, 16:59:23~16:59:25)
+  - `[SCPMV2][MainActivityViewModel]: getDeviceIntegrity` → `KMX|DeviceInfoManagementImpl: This is not USER binary. Skip check integrity` (12차 CrewSpoof 수정 동작 확인)
+  - `E2eeApi.GetStates: onSuccess: {GALLERY=OFF, BACKUP=ON, SYNC=ON}` (계정은 E2EE 사용 중)
+  - `E2eeApi.getStatesWithKeySync` → 서버 `kps/v2/manage/check-essential` `{"rcode":40305002,"rmsg":"fabric key distribution required"}` → KmxService `FabricCrypto.existKey`에서 `IFabricCryptoService` null → `[rcode] 90005001 KMX ERROR` → `[SCPMV2][ErrorFragment]: onViewCreated: 90005001`
+- 원인: 16:10 절과 같음. fabric_crypto 데몬은 vendor fkeymaster HAL과 TEE 앱("FbCkmR")이 필요하고 Note10에는 없음. 루팅 판정 이후 단계의 하드웨어 한계로 기기 쪽 해결 불가
+
+## 2026-12-10 17:17 GitHub 저장소 재등록 준비, 버전 규칙 (사용자 지시 17:10, 결정 17:13)
+- 버전 규칙과 1~12차 버전 표: `oneui-9-versions.md`. 12차 = `v1.0.0`, 1~11차는 소스 이력이 없어 표로만 기록
+- 저장소 구성 (사용자 결정)
+  - `OneROM/`을 다시 git 저장소로: upstream DaDevMikey/OneROM `seventeen` 전체 이력 fetch 후 `d1xks` 브랜치를 `551a42e`(2026-12-02, upstream 최신)에 연결하고 index만 리셋
+  - 기반 커밋 근거: 계획 문서 기록 "seventeen 최근 커밋 2026-12-02"와 일치, 리셋 후 upstream 파일 변경 11개, 삭제 6개(knoxpatch 구 패치)로 작업 이력과 일치
+  - `v1.0.0` 태그는 현재 소스(12차 + KmxService smali 패치 제외)에 붙임
+- `.gitattributes`에 `*.ttf binary` 추가
+  - 원인: upstream `platform/exynos9820/patches/emoji_95/files/SamsungColorEmoji_95.ttf`가 CRLF 바이트를 포함한 채 저장되어 `* text eol=lf` 규칙으로 변경 파일로 표시. 내용은 upstream과 같음(20,451,449 B)
+- 문서 사본: `oneui-9/docs/` 문서와 `oneui-9/README.md`를 저장소 `docs/`에 복사 (`README.md`는 `docs/oneui-9-install.md`로)

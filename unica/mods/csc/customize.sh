@@ -22,10 +22,32 @@ SET_CSC_FEATURE_CONFIG()
     return 0
 }
 
+# 기기 설정 TARGET_CSC_FIRMWARE(<모델>/<CSC>)가 있으면 이 모듈의 S938B OXM 데이터 대신 그 펌웨어의 prism, optics 사용
+# prism은 이 모듈과 같은 범위(설정 데이터)만 사용하고 통신사 앱 폴더(app, priv-app, preload)는 제외
+CSC_SOURCE_MODEL="SM-S938B"
+if [ -n "$TARGET_CSC_FIRMWARE" ]; then
+    CSC_SOURCE_MODEL="$(cut -d "/" -f 1 -s <<< "$TARGET_CSC_FIRMWARE")"
+    CSC_FW_DIR="$FW_DIR/${CSC_SOURCE_MODEL}_$(cut -d "/" -f 2 -s <<< "$TARGET_CSC_FIRMWARE")"
+    LOG_STEP_IN "- Replacing /prism and /optics with ${CSC_FW_DIR//$SRC_DIR\//}"
+    for p in prism optics; do
+        if [ ! -d "$CSC_FW_DIR/$p" ] || [ ! -f "$CSC_FW_DIR/fs_config-$p" ] || [ ! -f "$CSC_FW_DIR/file_context-$p" ]; then
+            LOGE "/$p not extracted from $TARGET_CSC_FIRMWARE (run extract_fw)"
+            exit 1
+        fi
+    done
+    EVAL "rsync -a --delete --exclude=/app --exclude=/priv-app --exclude=/preload \"$CSC_FW_DIR/prism/\" \"$WORK_DIR/prism/\"" || exit 1
+    EVAL "rsync -a --delete \"$CSC_FW_DIR/optics/\" \"$WORK_DIR/optics/\"" || exit 1
+    grep -v -E "^prism/(app|priv-app|preload)( |/)" "$CSC_FW_DIR/fs_config-prism" > "$WORK_DIR/configs/fs_config-prism"
+    grep -v -E "^/prism/(app|priv-app|preload)( |/|$)" "$CSC_FW_DIR/file_context-prism" > "$WORK_DIR/configs/file_context-prism"
+    cp -f "$CSC_FW_DIR/fs_config-optics" "$WORK_DIR/configs/fs_config-optics"
+    cp -f "$CSC_FW_DIR/file_context-optics" "$WORK_DIR/configs/file_context-optics"
+    LOG_STEP_OUT
+fi
+
 LOG "- Patching CSC model"
 SOURCE_MODEL=$(echo -n "$SOURCE_FIRMWARE" | cut -d "/" -f 1)
 TARGET_MODEL=$(echo -n "$TARGET_FIRMWARE" | cut -d "/" -f 1)
-find "$WORK_DIR/optics" -type f -exec sed -i "s/SAOMC_SM-S938B/SAOMC_${TARGET_MODEL}/g" {} +
+find "$WORK_DIR/optics" -type f -exec sed -i "s/SAOMC_${CSC_SOURCE_MODEL}/SAOMC_${TARGET_MODEL}/g" {} +
 
 LOG_STEP_IN "- Patching CSC Features"
 while read -r FILE; do

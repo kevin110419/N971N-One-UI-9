@@ -1,0 +1,17 @@
+Subject: [PATCH] Fix S10 display preference availability
+
+diff --git a/smali_classes3/com/samsung/android/settings/display/controller/HighRefreshRatePreferenceController.smali b/smali_classes3/com/samsung/android/settings/display/controller/HighRefreshRatePreferenceController.smali
+--- a/smali_classes3/com/samsung/android/settings/display/controller/HighRefreshRatePreferenceController.smali
++++ b/smali_classes3/com/samsung/android/settings/display/controller/HighRefreshRatePreferenceController.smali
+@@ -197,6 +197,9 @@
+ .method public getAvailabilityStatus()I
+     .locals 1
+ 
++    const/4 v0, 0x3
++    return v0
++
+     iget-object p0, p0, Lcom/android/settingslib/core/AbstractPreferenceController;->mContext:Landroid/content/Context;
+ 
+     const/4 v0, 0x0
+-- 
+2.49.1
