@@ -290,3 +290,14 @@
 2026-12-10 17:16  [git] d1xks를 upstream seventeen 551a42e(2026-12-02)에 연결, index만 리셋(작업 트리 유지)
 2026-12-10 17:17  [소스] .gitattributes에 *.ttf binary 추가 (exynos9820 이모지 폰트 CRLF 바이트 변경 표시 제거)
 2026-12-10 17:17  [문서] oneui-9-versions.md 작성 (1~12차 버전 표)
+2026-12-10 17:18  [git] 문서 사본 docs/ 추가, 스테이징 579개 파일 바이트 일치 확인, 모드 변경 0, 커밋 e7b5c5d, 태그 v1.0.0
+2026-12-10 17:19  [git] 비공개 저장소 kevin110419/d1xks-oneui9 생성, remote mine 추가, d1xks와 v1.0.0 push (17:18:10~17:19:23)
+2026-12-10 17:19  [git] 확인: PRIVATE, 기본 브랜치 d1xks, mine/d1xks = v1.0.0 = e7b5c5d
+2026-12-10 17:19  [확인] 12차 기기 logcat 전체 버퍼 수집(260,630줄), sensorservice dump, D 상태 프로세스 확인. git log(읽기) 1회
+2026-12-10 17:22  [확인] logcat 점검 완료: 후면 4K60 VDIS REQUEST ERROR 51회(camera-feature.xml vdis 순정과 다름), SensorService frozen 콜백 ENOSYS로 등록 중단 20회, 나머지는 로그 잡음
+2026-12-10 17:23  [지시] 사용자: 13차 빌드 시작 지시
+2026-12-10 17:23  [빌드] make_rom 13차 시작 (릴리스 -f, KmxService smali 패치 제외 반영, 콘솔 oneui-9/make_rom-d1xks-13.console)
+2026-12-10 17:31  [빌드] make_rom 13차 성공 (8분 34초, 17:23:18~17:31:53, 릴리스), out/OneROM_Delta_9.0.1.1_20261210-3_d1xks-sign.zip 5,152,107,252 B
+2026-12-10 17:33  [확인] 13차 결과물: KmxService.apk가 도너 원본과 SHA-256 일치(smali 패치 없음), knoxpatch 적용 4개(isVerifiableIntegrity, services.jar 3개). zip 무결성 통과, SHA-256 33ba3fef...27cc
+2026-12-10 17:34  [결정] 사용자: 13차 = v1.0.1, 커밋·태그·push 허락
+2026-12-10 17:34  [문서] oneui-9-versions.md 13차(v1.0.1) 행과 태그 설명 추가

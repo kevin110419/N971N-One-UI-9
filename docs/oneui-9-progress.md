@@ -837,3 +837,51 @@
 - `.gitattributes`에 `*.ttf binary` 추가
   - 원인: upstream `platform/exynos9820/patches/emoji_95/files/SamsungColorEmoji_95.ttf`가 CRLF 바이트를 포함한 채 저장되어 `* text eol=lf` 규칙으로 변경 파일로 표시. 내용은 upstream과 같음(20,451,449 B)
 - 문서 사본: `oneui-9/docs/` 문서와 `oneui-9/README.md`를 저장소 `docs/`에 복사 (`README.md`는 `docs/oneui-9-install.md`로)
+
+## 2026-12-10 17:19 GitHub 비공개 저장소 발행, v1.0.0
+- 저장소: github.com/kevin110419/d1xks-oneui9 (PRIVATE, 기본 브랜치 `d1xks`). remote `origin` = DaDevMikey/OneROM, `mine` = 이 저장소
+- 커밋 `e7b5c5d`(upstream `551a42e` 위 1개), 주석 태그 `v1.0.0`. 585개 파일 변경(추가 569, 수정 10, 삭제 5, 이름 변경 1)
+  - 확인: 추가·수정 579개 파일의 index 해시가 작업 트리(`git hash-object --no-filters`)와 일치, 모드 변경 없음, 커밋 후 작업 트리 깨끗함
+- 작성자: 저장소 전용 설정 `kevin110419`, GitHub noreply 주소
+- push 경고: 50 MB 넘는 파일(S10 `boot.img` 등)은 upstream 이력의 파일. 100 MB 넘는 파일 없음
+- 저장소 `docs/`는 이 커밋 시점 사본이라 이 절과 17:18 이후 기록은 없음. 다음 태그 때 갱신
+
+## 2026-12-10 17:22 12차 실기기 logcat 오류 점검 (logcat 수집 17:19, 부팅 16:53:38 이후 전체 버퍼)
+- 수집: `adb.exe logcat -d -b all`(260,630줄), crash 버퍼, `dumpsys sensorservice`, `ps -A` D 상태, `top`. dmesg는 klogctl 권한 거부로 확인 못함
+- 1. 후면 4K 60fps 동영상에서 프레임 손실 (실제 결함)
+  - 17:05:56~17:06:03 후면 카메라(CAM0) 3840x2160, `recording-fps=60`, `sw-vdis=true` 세션에서만 `REQUEST ERROR` 51회, 약 5프레임마다 1회(초당 약 12회)
+  - HAL 경로: `ExynosCameraBufferSupplier [ISP_BUF] Failed to getBuffer. ret -22` → `PIPE_ISP Frame get src buffer fail` → `REQUEST ERROR` → 앱 `BeautyVideoMaker: onPreviewRequestError` 51회
+  - FHD 60fps VDIS, 전면 FHD 30fps 세션은 REQUEST ERROR 없음(프레임 드롭 7~12회)
+  - 원인 후보: `target/d1xks/patches/camera/system/cameradata/camera-feature.xml`(Impulse 출처, 기기 설치본과 md5 `9c9c85af...` 일치)의 `BACK_CAMCORDER_RESOLUTION_FEATURE_MAP_3840X2160_60FPS`가 `vdis="true"`. 순정 N971N(`out/fw/SM-N971N_KOO`)은 `vdis="false"`. 3840X1644_60FPS도 순정 `vdis="false"`
+  - 이 xml은 순정 대비 다른 줄도 다름(초광각 해상도 4608 계열, 촬영 모드 목록 등, diff 208줄)
+- 2. SensorService 클라이언트 리스너 등록 실패 (영향 확인 필요)
+  - `SensorService: Failed to addFrozenStateChangeCallback (pid, uid), error=-38. Cleaning up linkToDeath and aborting registration.` 20회, 카메라(uid 10117), Google 앱(10228), 보안 폴더 앱(15010277) 등
+  - -38 = ENOSYS: 4.14 커널 binder에 frozen 상태 알림 미지원. DisplayManagerService는 `not supported`로 넘어가고 AudioFlinger는 W 로그 후 계속 진행, SensorService만 등록 중단
+  - `dumpsys sensorservice`: 일반 이벤트 연결 5개 정상, `Client Listeners (0 registered)`. 등록이 막히는 API가 무엇인지, 앱 기능 영향은 미확인
+- 3. KmxService 크래시 2회(16:55:58, 16:57:56): 기록된 예상 동작(12차 smali 패치 포함), 13차에서 제거 예정
+- 4. 기능 영향 낮음(로그 잡음, 순정 커널 한계)
+  - `ResilientAtomicFile: Failed to enable fs-verity ... Permission denied` 57회: package restrictions, user info 파일 verity 보호 실패, 파일 쓰기는 계속 진행. 4.14 커널 fs-verity 미지원
+  - `libprocessgroup: Failed to write '0-7' to /dev/cpuset/cpus` 139회(system_server): 루트 cpuset의 cpus는 cgroup v1에서 쓰기 불가
+  - `gralloc: Unrecognized format 0x5 usage 0x8000` 115회: 터치할 때마다 커서 플레인 4x4 버퍼 할당 시도, Exynos gralloc 미지원
+  - 카메라 앱 `VendorTagDescriptor: Tag name 'cameraType' does not exist` 등 약 3,000회: 신형 카메라 앱이 S10 HAL에 없는 vendor tag 조회
+  - `MediaProviderConfigOverlay` idmap 생성 실패(`config_disable_media_processing_for_search` 리소스 없음)
+- 정상 범위로 판단
+  - load average 12: tz_worker 8개, sugov, dhd 등 커널 스레드와 동결 앱(갤러리 등) D 상태 집계, CPU 유휴 786%/800%
+  - lmkd 회수 13회: 16:58:27~30 보안 폴더 생성 시점 집중, 현재 MemAvailable 5.8 GB
+  - RILClient 연결 거부 116회: 부팅 16:54:37~16:54:43 rild 준비 전, 이후 연결 성공
+  - SELinux avc denied 없음(logcat 기준), native crash와 ANR 없음
+
+## 2026-12-10 17:33 make_rom 13차 결과 (KmxService 패치 제외 반영, 사용자 지시 17:23)
+- 실행: 17:23:18 시작, 17:31:53 완료(8분 34초). `source buildenv.sh d1xks; DEBUG=false bash scripts/make_rom.sh -f`(릴리스). 콘솔 `oneui-9/make_rom-d1xks-13.console`
+- 결과: `OneROM/out/OneROM_Delta_9.0.1.1_20261210-3_d1xks-sign.zip` 5,152,107,252 B, SHA-256 `33ba3fef6a8e8c93c74a4a27aa50b9981bd29787d4b8070b084946b19f7327cc`, `unzip -tq` 오류 없음
+- 콘솔: error/fail 0줄, `Can't open` 경고 284줄(12차와 같음)
+- knoxpatch: `ro.config.iccc_version` 삭제, `wlan.wfd.hdcp=disable`, samsungkeystoreutils `isVerifiableIntegrity`, services.jar `checkDeviceIntegrity`/`isDeviceRootKeyInstalled`/`isRootedDevice` 적용. KmxService 패치 줄 없음
+- work_dir `KmxService.apk`가 도너 `fw/SM-S721B_EUX` 원본과 SHA-256 `b5dd35d0...9174` 일치(재서명 없음)
+- 설치 후 확인 항목: KmxService 크래시 없음, 보안 폴더 진입 유지
+
+## 남은 일 (2026-12-10 17:33 기준)
+1. 13차 버전 결정(제안 `v1.0.1`: 12차 KmxService 크래시 수정), 커밋과 태그, 저장소 `docs/` 사본 갱신, `oneui-9-versions.md` 13차 행 추가
+2. 13차 설치 여부 사용자 결정
+3. top-app `schedtune.boost` 0 원인 확인
+4. 4K 60fps `vdis` 값 결정(순정 `false`로 되돌릴지), 되돌린 뒤 같은 조건에서 REQUEST ERROR 재확인
+5. SensorService ENOSYS 등록 중단의 대상 API와 앱 영향 확인

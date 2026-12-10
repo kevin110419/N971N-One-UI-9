@@ -27,13 +27,15 @@
 | v0.2.2 | 10차 | 2026-12-10 13:12 | 성공 | 수정 | 프레임 드랍: schedtune 복원, 32비트 vendor 서비스(Widevine, IVA, CAS), HWUI Vulkan 강제 해제. SecSettings 해상도 항목 제거 |
 | v0.3.0 | 11차 | 2026-12-10 14:59 | 성공 | 기능 | knoxpatch One UI 9 포팅 (Samsung Cloud 동기화) |
 | v1.0.0 | 12차 | 2026-12-10 16:19 | 성공 | 사용자 지정 | 보안 폴더, 향상된 데이터 보호 메뉴의 루팅 판정 우회 (services.jar 3개, SCPM `ro.build.type`) |
+| v1.0.1 | 13차 | 2026-12-10 17:23 | 성공 | 수정 | KmxService smali 패치 제외 (12차 KmxService 크래시) |
 
 - 시각: 빌드 시작 시각 (`oneui-9-progress.log`)
 - 10차는 `--debug` 빌드 후 같은 소스로 릴리스 빌드를 다시 실행. 릴리스 빌드 시작 시각 기준
 
 ## 태그와 소스 상태
 - `v1.0.0`: 커밋 시점 소스(사용자 결정). 12차 빌드 소스와의 차이는 KmxService smali 패치 제외(`unica/mods/knoxpatch/customize.sh`, `module.prop`, `unica/mods/deknox/customize.sh` 주석)뿐
-  - 12차 zip에는 KmxService 패치 포함. 제외분은 다음 빌드부터 반영
+  - 12차 zip에는 KmxService 패치 포함. 제외분은 13차부터 반영
+- `v1.0.1`: 13차 빌드 소스. 소스는 `v1.0.0`과 같고 커밋은 문서 사본(`docs/`) 갱신뿐
 
 ## 저장소 구성
 - 기반: DaDevMikey/OneROM `seventeen` `551a42e`(2026-12-02) 이력 위에 `d1xks` 브랜치
