@@ -851,7 +851,7 @@
 - 1. 후면 4K 60fps 동영상에서 프레임 손실 (실제 결함)
   - 17:05:56~17:06:03 후면 카메라(CAM0) 3840x2160, `recording-fps=60`, `sw-vdis=true` 세션에서만 `REQUEST ERROR` 51회, 약 5프레임마다 1회(초당 약 12회)
   - HAL 경로: `ExynosCameraBufferSupplier [ISP_BUF] Failed to getBuffer. ret -22` → `PIPE_ISP Frame get src buffer fail` → `REQUEST ERROR` → 앱 `BeautyVideoMaker: onPreviewRequestError` 51회
-  - FHD 60fps VDIS, 전면 FHD 30fps 세션은 REQUEST ERROR 없음(프레임 드롭 7~12회)
+  - FHD 60fps VDIS, 논리 카메라 20(후면) FHD 30fps 세션은 REQUEST ERROR 없음(프레임 드롭 7~12회). 17:36 정정: 처음 기록의 "전면"은 오기, ID 20은 후면 논리 카메라
   - 원인 후보: `target/d1xks/patches/camera/system/cameradata/camera-feature.xml`(Impulse 출처, 기기 설치본과 md5 `9c9c85af...` 일치)의 `BACK_CAMCORDER_RESOLUTION_FEATURE_MAP_3840X2160_60FPS`가 `vdis="true"`. 순정 N971N(`out/fw/SM-N971N_KOO`)은 `vdis="false"`. 3840X1644_60FPS도 순정 `vdis="false"`
   - 이 xml은 순정 대비 다른 줄도 다름(초광각 해상도 4608 계열, 촬영 모드 목록 등, diff 208줄)
 - 2. SensorService 클라이언트 리스너 등록 실패 (영향 확인 필요)
@@ -879,9 +879,60 @@
 - work_dir `KmxService.apk`가 도너 `fw/SM-S721B_EUX` 원본과 SHA-256 `b5dd35d0...9174` 일치(재서명 없음)
 - 설치 후 확인 항목: KmxService 크래시 없음, 보안 폴더 진입 유지
 
-## 남은 일 (2026-12-10 17:33 기준)
-1. 13차 버전 결정(제안 `v1.0.1`: 12차 KmxService 크래시 수정), 커밋과 태그, 저장소 `docs/` 사본 갱신, `oneui-9-versions.md` 13차 행 추가
-2. 13차 설치 여부 사용자 결정
-3. top-app `schedtune.boost` 0 원인 확인
-4. 4K 60fps `vdis` 값 결정(순정 `false`로 되돌릴지), 되돌린 뒤 같은 조건에서 REQUEST ERROR 재확인
-5. SensorService ENOSYS 등록 중단의 대상 API와 앱 영향 확인
+## 2026-12-10 17:34 13차 v1.0.1 커밋과 push (사용자 결정 17:33)
+- 분류: 버그 수정(12차 KmxService 크래시) → `v1.0.1`
+- 13차 빌드 소스는 `v1.0.0` 커밋(e7b5c5d)과 같음. KmxService 패치 제외가 이미 그 커밋에 들어 있었음
+- 커밋 `c68a988`: `docs/` 사본 3개 갱신(progress.log, progress.md, versions.md). 태그 `v1.0.1`
+- push: `mine` d1xks, v1.0.1. `git ls-remote`로 원격 d1xks = v1.0.1 = c68a988 확인
+- 저장소 `docs/oneui-9-progress.log` 사본에는 17:34 git 기록 두 줄이 없음(커밋 뒤에 기록)
+
+## 2026-12-10 17:36 카메라 문제 GitHub Issue #3 발행 (사용자 지시)
+- https://github.com/kevin110419/d1xks-oneui9/issues/3 , 라벨 `bug`
+- 제목: 카메라: camera-feature.xml이 Note10 하드웨어와 불일치 (4K 60fps 프레임 손실, 렌즈 종류별 미사용)
+- 사용자 보고: 카메라가 센서를 종류별로 모두 사용하지 않음
+- 추가 확인(`dumpsys media.camera` 17:33 수집, 17:34 재수집한 logcat의 17:24:57~17:25:36 카메라 세션)
+  - 하드웨어: 광각 0, 초광각 2·50, 망원 52(6.0 mm), 전면 1·91, 전면 화각 조절 3, 논리 20{0,52,2}·21{52,0}·23{0,2}. 논리 20 `zoomRatioRange` 1.0~8.0
+  - 앱 배율 버튼: 0.5x WIDE, 1x, 2x(NORMAL_X2), 3x TELE, 5x SECOND_TELE
+  - 2x는 광각 디지털 확대(`m_checkDualOperationMode ... forcedly set to dualOperationMode(3 -> 1)`), 망원 52 전환은 3x에서 처음(`runningPhysicalId: 52`)
+  - 5x SECOND_TELE는 존재하지 않는 두 번째 망원, ID 52
+  - 초광각(2, 50)과 전면(1, 3, 91) 사용 기록 없음. 앱이 연 카메라는 20과 0뿐
+  - 원인 후보: 패치 xml에 순정에 없는 `BACK_TELE_CAMERA_ZOOM_LEVEL=3.0`, `SUPPORT_BACK_SECOND_TELE_CAMERA=true`, `BACK_SECOND_TELE_CAMERA_ID=52`, `BACK_SECOND_TELE_CAMERA_ZOOM_LEVEL=5.0`, `SUPPORT_ZOOM_SHORTCUT_WITH_LENS_BUTTON`, `SUPPORT_CAMERA_ASSISTANT_AUTO_LENS_SWITCHING`
+- 이슈 본문 사본: 없음(GitHub 이슈가 원본)
+
+## 2026-12-11 00:08 13차 설치와 KmxService 크래시 재발 원인
+### 설치
+- data 유지(CSC 같은 KOO). `adb.exe reboot recovery`(17:37:32) → `adb shell twrp sideload`(17:38:33 sideload 확인) → `adb.exe sideload`(17:38:35~17:48:53, adb exit 0, Total xfer 1.00x)
+- 전송 후 TWRP 화면: 제목 OpenRecoveryScript, "waiting for sideload"만 표시, Cancel 버튼 없음, Updater RC 문구 없음(사용자 보고). 12차와 같은 현상, 설치 로그 없음
+- 기기는 2026-12-10 23:59:45 Android로 부팅(`ro.boot.bootreason=recovery`), 00:00:58 부팅 애니메이션 종료. 재부팅 계기는 미확인
+- 설치 확인: `/system/framework/services.jar`, `framework.jar`, `/system/priv-app/KmxService/KmxService.apk`가 13차 work_dir과 SHA-256 일치
+
+### KmxService 크래시 재발
+- 00:01:51 `KmxServiceReceiver.setForceUpdateVerifierFlag` NPE(11차와 같은 위치). 직전 `hiddenapi: ... UserInfo->isSecureFolder()Z ... (domain=app) ... denied`
+- 디스크의 apk 서명은 Samsung 플랫폼 인증서(`34df0e7a...0a42`, framework-res.apk와 같음)
+- `dumpsys package`: `android` 서명 `b378e95c`, `com.samsung.android.kmxservice` 서명 `b4addb29`
+  - Java `Signature.hashCode`(DER 바이트의 `Arrays.hashCode`) 계산: Samsung 인증서 = `b378e95c`, `OneROM/security/aosp_platform.x509.pem` = `b4addb29`
+  - PackageManager가 11차, 12차 재서명 apk의 서명을 그대로 기록하고 있어 플랫폼 서명으로 인정하지 않음 → hidden API 도메인 `app`
+- 원인: 시스템 앱 스캔 시 경로와 수정 시각이 기록과 같고 기기 업그레이드(fingerprint 변경)가 아니면 PackageManager가 인증서를 다시 읽지 않고 `/data/system/packages.xml`의 서명을 재사용
+  - 빌드의 모든 system 파일 수정 시각은 `2009-01-01 00:00:00`(KmxService `timeStamp=2009-01-01 00:00:00`, `lastUpdateTime=2026-12-10 15:45:59` = 11차 첫 부팅)
+  - `ro.build.fingerprint`는 모든 차수에서 같음(`samsung/d1xks/d1x:17/CP2A.260605.016/S721BXXSFEZJ1:user/release-keys`)
+  - 설치 zip의 `prebuilts/extras/cleanup.sh`는 `/data/system/package_cache`를 지우지만 `packages.xml`의 서명 기록은 남음
+- 영향 범위: data 유지 설치에서 차수 사이에 서명이 바뀐 시스템 앱 전부. 13차에서 확인된 것은 KmxService
+
+## 2026-12-11 00:20 data 초기화 후 KmxService 확인 (사용자 결정 00:09: 1번 data 초기화)
+- 재설치 생략 근거: `ro.crypto.state=unsupported`(F2FS, 암호화 없음), updater-script의 `/data` 작업은 `cleanup.sh`뿐, system은 13차와 이미 일치
+- 진행: `adb.exe reboot recovery`(00:10:05) → 사용자가 TWRP Wipe → Swipe to Factory Reset(내부 저장소 유지, Format Data 아님) → Reboot System. 부팅 00:12:17, `sys.boot.reason=reboot,factory_reset`, CSC KOO
+- 결과
+  - `dumpsys package`: `android`, `com.samsung.android.kmxservice` 모두 `signatures:[b378e95c]`(Samsung 플랫폼), `firstInstallTime=2026-12-11 00:13:21`
+  - `logcat -b crash` 비어 있음
+  - 00:15:57 `KmxServiceReceiver`: `forceUpdateVerifier` → `isManagedProfile = false`, `isSecureFolder = false`(hidden API 리플렉션 성공, 이전 크래시 지점 통과)
+- 현재 OneROM `aosp_platform` 키(`b4addb29`) 서명 패키지: `com.android.settings.intelligence`, `com.android.storagemanager`, `android.auto_generated_rro_product__`, `com.android.systemui.auto_generated_rro_product__`(빌드에서 수정 후 재서명된 앱, 차수 간 같은 키라 정상)
+- 남은 위험: 이후 data 유지 설치에서 차수 사이에 서명이 바뀌는 시스템 앱이 있으면 같은 문제 재발(fingerprint와 파일 시각이 빌드마다 같음)
+
+## 남은 일 (2026-12-11 00:20 기준)
+1. 사용자 실기기 확인: 보안 폴더 생성(초기화로 삭제됨), 계정 재로그인
+2. data 유지 설치 시 서명 기록 문제 재발 방지: 빌드마다 fingerprint를 바꾸는 방식 검토 여부 사용자 결정
+3. TWRP `twrp sideload`(OpenRecoveryScript) 사용 시 설치 후 sideload 대기로 돌아가는 현상: 설치 절차를 11차 방식으로 되돌릴지 결정
+4. top-app `schedtune.boost` 0 원인 확인
+5. 4K 60fps `vdis` 값 결정(순정 `false`로 되돌릴지), 되돌린 뒤 같은 조건에서 REQUEST ERROR 재확인
+6. SensorService ENOSYS 등록 중단의 대상 API와 앱 영향 확인
+7. 카메라 Issue #3: 0.5x 초광각·전면 전환 로그 확인, `camera-feature.xml` 수정 방향(4K60 vdis, 렌즈 키 순정 기준 정리) 결정

@@ -40,4 +40,6 @@
 ## 저장소 구성
 - 기반: DaDevMikey/OneROM `seventeen` `551a42e`(2026-12-02) 이력 위에 `d1xks` 브랜치
 - 제외: `out/`, `external/` 빌드 도구 8개(`.gitignore`)
-- `docs/`: `oneui-9/docs/` 문서와 설치 가이드(`oneui-9/README.md` → `docs/oneui-9-install.md`)의 사본. 원본은 `~/d1xks/oneui-9/`, 태그할 때 사본 갱신
+- `README.md`: 설치 가이드 `oneui-9/README.md`의 사본 (2026-12-10 17:36부터, upstream OneROM README 대체)
+- `docs/`: `oneui-9/docs/` 문서의 사본
+- 원본은 `~/d1xks/oneui-9/`, 태그할 때 사본 갱신
