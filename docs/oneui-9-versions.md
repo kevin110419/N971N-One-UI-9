@@ -28,6 +28,7 @@
 | v0.3.0 | 11차 | 2026-12-10 14:59 | 성공 | 기능 | knoxpatch One UI 9 포팅 (Samsung Cloud 동기화) |
 | v1.0.0 | 12차 | 2026-12-10 16:19 | 성공 | 사용자 지정 | 보안 폴더, 향상된 데이터 보호 메뉴의 루팅 판정 우회 (services.jar 3개, SCPM `ro.build.type`) |
 | v1.0.1 | 13차 | 2026-12-10 17:23 | 성공 | 수정 | KmxService smali 패치 제외 (12차 KmxService 크래시) |
+| v1.0.2 | 14차 | 2026-12-11 01:36 | 성공 | 수정 | 카메라 `camera-feature.xml`: 후면 4K 60fps vdis 순정 값, 망원 배율 2.0, 두 번째 망원 키 제거 (Issue #3) |
 
 - 시각: 빌드 시작 시각 (`oneui-9-progress.log`)
 - 10차는 `--debug` 빌드 후 같은 소스로 릴리스 빌드를 다시 실행. 릴리스 빌드 시작 시각 기준
@@ -36,6 +37,7 @@
 - `v1.0.0`: 커밋 시점 소스(사용자 결정). 12차 빌드 소스와의 차이는 KmxService smali 패치 제외(`unica/mods/knoxpatch/customize.sh`, `module.prop`, `unica/mods/deknox/customize.sh` 주석)뿐
   - 12차 zip에는 KmxService 패치 포함. 제외분은 13차부터 반영
 - `v1.0.1`: 13차 빌드 소스. 소스는 `v1.0.0`과 같고 커밋은 문서 사본(`docs/`) 갱신뿐
+- `v1.0.2`: 14차 빌드 소스. `v1.0.1` 대비 `target/d1xks/patches/camera/system/cameradata/camera-feature.xml`만 변경. 저장소 `README.md`(기능 상태 절)는 갱신 여부 결정 전이라 이 커밋에 포함하지 않음
 
 ## 저장소 구성
 - 기반: DaDevMikey/OneROM `seventeen` `551a42e`(2026-12-02) 이력 위에 `d1xks` 브랜치

@@ -322,3 +322,34 @@
 2026-12-11 00:12  [설치] 사용자: TWRP Factory Reset 후 부팅 (부팅 00:12:17, sys.boot.reason=reboot,factory_reset)
 2026-12-11 00:20  [확인] 초기화 후 KmxService 서명 b378e95c(Samsung 플랫폼, android와 같음), crash 버퍼 비어 있음, KmxServiceReceiver isSecureFolder 리플렉션 정상
 2026-12-11 00:24  [git] 사용자: 13차 커밋 지시. 13차 소스는 v1.0.1(c68a988)에 이미 있음 → README 교체와 13차 설치 기록(docs 사본) 커밋, 태그 없음, push 없음
+2026-12-11 00:24  [git] 커밋 256362c "d1xks: build 13 docs, install guide as README" (5개 파일), 태그 없음, mine push 안 함
+2026-12-11 00:25  [git] 사용자 허락 후 mine에 d1xks push (c68a988..256362c), ls-remote로 mine/d1xks = 256362c 확인
+2026-12-11 01:11  [확인] logcat 전체 버퍼·crash 버퍼·dumpsys media.camera 수집 (카메라 망원 미사용, 슈퍼 슬로우 모션 크래시 사용자 보고)
+2026-12-11 01:13  [이슈] GitHub Issue #4 발행(슈퍼 슬로우 모션 FLITE VIDIOC_S_FMT 실패 → 프로바이더 ASSERT, 앱 크래시)
+2026-12-11 01:14  [이슈] Issue #3 제목·본문 갱신(망원 미사용으로 정정, 4K60 v1.0.1 재현), 변경 댓글
+2026-12-11 01:16  [이슈] GitHub Issue #5 발행(snap-service 크래시: IPService 분류 모델 출력 노드 Edgetpu_M/prob_L2 불일치)
+2026-12-11 01:21  [문서] README 기능 상태 절(What works, Not working, Not supported) 추가, oneui-9/README.md와 OneROM/README.md 동일하게 반영
+2026-12-11 01:26  [점검] Issue #3: camera-feature.xml 순정·패치·beyond2lte·도너 비교, 카메라 앱(SamsungCamera, 도너 원본) smali에서 망원 배율 기본값 확인
+2026-12-11 01:28  [점검] Issue #4: 순정 boot.img와 13차 boot.img 커널의 2L4 슈퍼 슬로우 모드 표, fimc-is 포맷 이름, IKCONFIG 카메라 옵션 비교
+2026-12-11 01:30  [점검] Issue #4: 순정 N971N 카메라 앱 baksmali, 슈퍼 슬로우 fps 요청 경로 확인
+2026-12-11 01:30  [점검] Issue #5: prob_L2 요청 주체 탐색(work_dir 전체 grep), libImageTagger 순정·패치 비교
+2026-12-11 01:31  [점검] Issue #3, #4, #5 점검 완료, GitHub 이슈 반영 안 함(사용자 결정 대기)
+2026-12-11 01:34  [이슈] 사용자 지시로 Issue #3, #4, #5에 점검 결과 댓글 등록(16:34:03~05Z)
+2026-12-11 01:34  [수정] Issue #3: target/d1xks/patches/camera/system/cameradata/camera-feature.xml 후면 4K60 vdis false 2줄, 망원 배율 2.0, 두 번째 망원 키 3개 삭제. 빌드·커밋 없음
+2026-12-11 01:36  [지시] 사용자: 14차 빌드 시작 지시. 전면 60fps vdis 2줄은 답변 없어 변경 안 함
+2026-12-11 01:36  [빌드] make_rom 14차 시작 (01:36:08, 릴리스 -f, Issue #3 camera-feature.xml 수정 반영 md5 7aeba665..., 콘솔 oneui-9/make_rom-d1xks-14.console)
+2026-12-11 01:51  [빌드] make_rom 14차 성공 (15분 41초, 01:36:08~01:51:51, 릴리스), out/OneROM_Delta_9.0.1.1_20261211_d1xks-sign.zip 5,152,042,465 B
+2026-12-11 01:52  [확인] 14차 결과물: zip 무결성 통과, SHA-256 3d0f47a7...45e0, work_dir camera-feature.xml md5 7aeba665...(수정본과 일치)
+2026-12-11 08:44  [지시] 사용자: 14차 zip 기기 설치 지시
+2026-12-11 08:44  [설치] adb.exe reboot recovery (08:44:19, 14차 설치, 기기 13차 실행 중, 배터리 94%, data 유지, CSC KOO), 08:45:15 TWRP 3.7.1_12-ExtremeXT_v2 연결
+2026-12-11 08:57  [설치] 사용자가 TWRP Advanced > ADB Sideload 직접 시작(Wipe Dalvik/Cache 끔). 14차 zip sideload 시작 (08:57:44)
+2026-12-11 09:11  [설치] 14차 zip sideload 완료 (adb exit 0, Total xfer 1.00x, 08:57:44~09:11:43), Updater RC=0, 설치 836초, cache 포맷
+2026-12-11 09:11  [설치] adb.exe reboot (09:11:56, 14차 첫 부팅, data 유지)
+2026-12-11 09:13  [설치] 14차 첫 부팅 완료 (09:13:24 sys.boot_completed=1), 표시 버전 20261211, KOO, /system camera-feature.xml md5 7aeba665... 일치, crash 버퍼 비어 있음, KmxService 서명 b378e95c
+2026-12-11 09:18  [확인] 사용자 보고: 14차 망원 전환 여전히 안 됨(10배까지), 버튼 0.5x/1x/2x로 바뀜·최대 10배, 4K60 녹화 이상 없음. logcat 전체·crash·dumpsys media.camera 수집 → oneui-9/backup/logs-14/
+2026-12-11 09:20  [분석] 순정 HAL libexynoscamera3.so(32비트) 디스어셈블: checkFallbackCondition 조건, 2x 버튼 감지 조건(배율 1.0 이상 한 번에 증가, 새 배율 < 2.1)
+2026-12-11 09:21  [분석] 14차 결과: 4K60 REQUEST ERROR 0회(해결), 망원 미사용 원인 후보 = 앱의 단계적 배율 증가로 HAL 2x 버튼 감지 실패. 새 크래시 faceservice(libImageCropper) 확인
+2026-12-11 09:32  [확인] 사용자 보고: 원거리에서 2배 줌 시 망원 전환, 근거리에서는 광각 유지. logcat 재수집(09:32, backup/logs-14/logcat-all-0932.txt): 09:30:01.694 fallback 1->0(objectDistance 409, lux 2126), 09:30:02.444 DispType 32->33 Zoom 2.0, runningPhysicalId 52 기록 2회, 09:30:08.870 fallback 0->1(objectDistance 29)
+2026-12-11 09:32  [결정] 사용자: 거리 기준 폴백은 다른 갤럭시 순정과 같은 동작, 추가 패치 불필요. 카메라 패치 완료, Issue #3 해결
+2026-12-11 09:38  [결정] 사용자: Issue #3 닫기, 14차를 v1.0.2로 커밋·태그·push 허락 (수신 시각 기록 없음, 문서 수정 09:38 기준)
+2026-12-11 09:38  [문서] oneui-9-versions.md에 v1.0.2(14차) 행과 태그 설명 추가. 저장소 README.md 기능 상태 절은 갱신 결정 전이라 커밋 제외

@@ -928,11 +928,154 @@
 - 현재 OneROM `aosp_platform` 키(`b4addb29`) 서명 패키지: `com.android.settings.intelligence`, `com.android.storagemanager`, `android.auto_generated_rro_product__`, `com.android.systemui.auto_generated_rro_product__`(빌드에서 수정 후 재서명된 앱, 차수 간 같은 키라 정상)
 - 남은 위험: 이후 data 유지 설치에서 차수 사이에 서명이 바뀌는 시스템 앱이 있으면 같은 문제 재발(fingerprint와 파일 시각이 빌드마다 같음)
 
-## 남은 일 (2026-12-11 00:20 기준)
+## 2026-12-11 01:14 카메라 Issue #3 갱신, 슈퍼 슬로우 모션 크래시 Issue #4 발행 (사용자 보고)
+- 사용자 보고: 3x 이상(3x, 5x, 10x)에서 망원 미사용, 5x와 10x 같은 센서. 0.5x는 초광각 사용. 슈퍼 슬로우 모션 진입 시 크래시
+- 확인 자료: 01:11 수집 logcat 전체 버퍼(277,211줄, 00:12 data 초기화 후 부팅, v1.0.1)와 `dumpsys media.camera`
+- 망원
+  - `runningPhysicalId` 기록: 0 = 162회, 2 = 7회, 1 = 1회, 52 = 0회. TELE(3x)·SECOND_TELE(5x) 선택 후에도 0
+  - `setFallbackResult ... change fallback state(0 -> 1) ... lux(1618), objectDistance(14)`(01:07:20) 후 세션 끝까지 변화 없음
+  - 17:36 절의 "3x에서 망원 전환"은 v1.0.0에서 약 2초 전환 후 폴백(objectDistance 31)된 경우. 유지된 기록 없음 → Issue #3을 "망원 미사용"으로 정정
+  - 0.5x 초광각(2), 전면(1, FULL/CROP 버튼)은 정상
+- 4K 60fps VDIS REQUEST ERROR v1.0.1에서도 재현: 01:09:45~01:10:04 세션 166회
+- 슈퍼 슬로우 모션(#4)
+  - 01:10:09 ID 0, `shootingmode=20;recording-fps=240`, `extendedmode=3`에서 FLITE 노드 `VIDIOC_S_FMT` EINVAL(W:32 H:64) → `3AA setupPipe fail, ret(-38)` → `Failed to initPipes`
+  - 01:10:44부터 `Wait to RUN state` 31회 후 `ASSERT(m_transitState):Failed to wait Other state. curState 3 newState 5` → 프로바이더 SIGABRT(01:10:47) → 카메라 앱 `unknown device 20` 크래시(01:10:57)
+  - 원인 후보: 커널(9820 OneKernel 기반) fimc-is2 드라이버와 순정 N971N 커널 차이. HAL과 dtbo는 순정
+  - `crash_dump32` 없음(`/apex/com.android.runtime/bin`에 `crash_dump64`만) → 32비트 프로바이더 tombstone 없음
+- 카메라와 별개: 01:11:08 `vendor.samsung.hardware.snap-service` SIGABRT(`armnn::ParseException: Couldn't find requested output node 'Edgetpu_M/prob_L2'`), 호출자 `com.samsung.ipservice`. 이슈 미발행
+- Issue #3: 제목 변경(렌즈 종류별 미사용 → 망원 미사용), 본문 갱신, 변경 내용 댓글. Issue #4: https://github.com/kevin110419/d1xks-oneui9/issues/4
+
+## 2026-12-11 01:16 snap-service 크래시 GitHub Issue #5 발행 (사용자 지시)
+- https://github.com/kevin110419/d1xks-oneui9/issues/5 , 라벨 `bug`
+- 원인: 도너 IPService(`/system/priv-app/IPService`, 12.0.07)가 분류 모델 출력 노드 `Edgetpu_M/prob_L2`를 요청. 순정 N971N `/vendor/saiv/image_understanding/db/aig_classifier/aig_classifier_cnn.tf` 그래프에는 `Edgetpu_M/prob`, `prob_openset`만 있음 → `armnn::ParseException` 미처리로 snap-service SIGABRT
+- 도너 S721B vendor에는 `aig_classifier` 모델 없음(`hdr_verifier`, `moon_verifier`만)
+- snap-service(AIDL)와 `libsnap_compute.so`, `libsnap_vndk.so`는 `platform/exynos9825/patches/vendor`(OneROM upstream exynos9820과 같은 파일), 기기 설치본과 md5 일치. 순정은 HIDL `snap@1.2-service`
+- 영향 추정: 갤러리 사물·장면 인식. 발생은 IPService 첫 실행 때 1회 확인
+
+## 2026-12-11 01:21 README 기능 상태 절 추가 (사용자 지시)
+- `oneui-9/OneROM/README.md`에 "기능 상태" 절(What works, Not working, Not supported) 추가, XDA 릴리스 스레드 구성 참고. 원본 `oneui-9/README.md`에 같은 내용 반영(두 파일 동일)
+- 기준: v1.0.1 실기기, data 초기화 후 부팅. 목록에 없는 기능은 미확인으로 명시
+- What works 근거: 부팅·CSC·디스플레이(00:53, 15:54 절), GPU·HWUI(12:36, 15:54 절), Wi-Fi(16:05 기록), 충전·배터리·SDHMS(00:53 절), 카메라 광각·초광각·전면(01:14 절), 보안 폴더(17:02 절), Widevine(15:54 절), SELinux Enforcing(13:30 절)
+- Not working: Issue #3, #4, #5, data 유지 설치 서명 기록 문제(00:08 절)
+- Not supported: 향상된 데이터 보호(16:10 절), Knox 보증 비트 기능(README 1장), 고주사율(60Hz 패널), 해상도 변경(00:16 절)
+- 미확인으로 남긴 항목: 통화·모바일 데이터·VoLTE, Bluetooth, 지문, S펜, NFC, GPS, 오디오 출력, 통화 녹음, KernelSU-Next 매니저
+- README의 기존 내용(상태 줄 "실기기 미검증", 준비물의 9차 zip 이름과 SHA-256, 1장의 "보안 폴더 영구 사용 불가")은 이번에 바꾸지 않음
+
+## 2026-12-11 01:31 Issue #3, #4, #5 점검 (사용자 지시)
+- 범위: 세 이슈 본문의 근거를 빌드 트리, 순정 펌웨어, 커널 바이너리와 다시 대조. 기기 조작과 GitHub 이슈 수정 없음
+- 본문 확인 결과: #3의 md5, 순정 대비 키 차이 표, #5의 snap 파일 md5와 출처, #4의 "dtbo 순정"(`target/d1xks/kernel/dtbo.img` = `stock/dtbo.img`, md5 `de781ad3...`) 모두 일치
+
+### Issue #3 (camera-feature.xml)
+- d1xks 파일은 OneROM upstream `target/beyond2lte/camera/camera-feature.xml`(S10+, Note10과 같은 광각·초광각 16MP·2배 망원 구성)과 diff 46줄. 순정 N971N과는 208줄
+- upstream beyond2lte도 `BACK_TELE_CAMERA_ZOOM_LEVEL=3.0`, 4K 60fps `vdis="true"` 사용. 두 번째 망원 키 3개(`SUPPORT_BACK_SECOND_TELE_CAMERA`, `BACK_SECOND_TELE_CAMERA_ID=52`, `BACK_SECOND_TELE_CAMERA_ZOOM_LEVEL=5.0`)는 d1xks 파일에만 있음
+- 도너 S721B(S24 FE, 3배 망원)의 `BACK_TELE_CAMERA_ZOOM_LEVEL`도 3.0 → 3.0은 도너 기기 값
+- 카메라 앱(도너 원본, `smali_classes2/c5/f.smali`): 망원 ID가 있고 `BACK_TELE_CAMERA_ZOOM_LEVEL` 키가 없으면 기본값 2.0, `BACK_SECOND_TELE_CAMERA_ZOOM_LEVEL` 기본값 10.0
+  - 순정처럼 키를 빼거나 2.0으로 두면 망원 배율이 Note10 하드웨어(2배)와 일치
+- `BACK_WIDE_CAMERA_ID`: 순정·d1xks 2, beyond2lte 50
+- `BACK_WIDE_CAMERA_RESOLUTION_*` 4608 계열은 초광각 센서 화소 배열(4608x3456, `dumpsys media.camera`)과 일치. 순정 4032 계열과 다르나 하드웨어 범위 안
+- 폴백 판정: 기록된 `objectDistance`(14, 31)는 가까운 피사체 값. 가까운 피사체에서 광각을 쓰는 동작은 순정에도 있는 동작일 수 있어 먼 피사체 확인이 먼저 필요
+
+### Issue #4 (슈퍼 슬로우 모션)
+- `extendedmode=3`은 커널 enum `EX_DUALFPS_960`
+- 순정 커널(`stock/boot.img`, 4.14.113-27170661)과 13차 커널(`target/d1xks/kernel/boot.img`)의 2L4 슈퍼 슬로우 모드 표(모드 14~17, 2016x1134·1280x720, EX_DUALFPS_960/480)가 바이트 단위로 같음
+- fimc-is 포맷 이름 35개 모두 두 커널에 있음. IKCONFIG 카메라 관련 옵션 차이는 `CONFIG_SENSOR_A96T3X6_LDO_SHARE`(미설정) 1줄
+- 커널 fimc-is2는 M62(M625F) 소스 위에 다른 stock 소스를 덮은 것(커밋 `8f5426b3cf41`). ex_mode 설정 경로는 순정과 같은 s_parm `extendedmode`
+- 결론: 센서 모드 표와 커널 설정에서는 원인을 찾지 못함. 커널 원인 가설은 약해짐
+- 새 후보(앱 쪽): 도너 S721B xml에는 슈퍼 슬로우 모드가 없음(도너에서 쓰이지 않던 앱 경로). 앱은 `SUPER_SLOW_MOTION_RECORDING_FPS` 키가 없으면 `SLOW_MOTION_RECORDING_FPS` 기본값 240을 사용 → 로그의 `recording-fps=240`과 일치. 순정 xml의 `info="5"`, `SUPER_SLOW_MOTION_MAX_FRC_TIME=800`은 패치 xml에 없음
+- 순정 One UI 4.1 앱의 슈퍼 슬로우 세션 fps는 확인 못함(FRC 요청 값 4/5만 확인)
+- 판정에 필요한 자료: 재현 시점 커널 로그(`su -c dmesg`, fimc-is의 `pixel format is not found` 또는 `s_format is fail` 여부)
+
+### Issue #5 (snap-service)
+- `prob_L2`를 요청하는 주체는 IPService 앱이 아니라 `/system/lib64/libImageTagger.camera.samsung.so`(work_dir 전체 grep 결과 이 파일 하나)
+- 호출 경로: IPService(`vizinsight.atl.vzimageclassifier.VZGalleryClassifier`) → libImageTagger(JNI) → snap-service
+- 이 라이브러리는 `platform/exynos9825/patches/camera/system/lib64/`(upstream exynos9820과 같은 파일, md5 `c5047d4a...`, upstream 첫 커밋 `243cec5`부터 있음, 출처 기록 없음)가 순정 파일을 덮은 것
+- 출력 노드 비교
+  - 순정 N971N libImageTagger: `Edgetpu_M/prob`, `prob_openset`, `output_add`, `output_reshape` → 순정 모델 그래프와 일치
+  - 패치 libImageTagger: `prob_L2`, `prob_scene`, `prob_catsndogs`, `output_add_L2` 등 → 순정 모델에 없음
+- JNI 함수 이름 6개(`initJni`, `getTagsFromBufferJni` 등)는 두 라이브러리가 같음. 도너 S721B에는 libImageTagger 없음
+- 수정 후보: d1xks에서 libImageTagger를 순정 N971N 파일로 유지(모델과 라이브러리 버전 일치). JNI 인자 호환은 실기기 확인 필요
+
+## 2026-12-11 01:34 Issue 점검 댓글 등록, Issue #3 camera-feature.xml 수정 (사용자 지시)
+- 댓글: Issue #3 `issuecomment-7593031281`, #4 `issuecomment-7593031846`, #5 `issuecomment-7593032308`(01:31 절 내용)
+- 수정 파일: `target/d1xks/patches/camera/system/cameradata/camera-feature.xml`(md5 `9c9c85af...` → `7aeba665...`). 빌드 스크립트가 이 파일을 고치지 않고 그대로 복사하는 것 확인
+  - `BACK_CAMCORDER_RESOLUTION_FEATURE_MAP_3840X2160_60FPS`, `..._3840X1644_60FPS`: `vdis="true"` → `"false"`(순정 값)
+  - `BACK_TELE_CAMERA_ZOOM_LEVEL`: 3.0 → 2.0(카메라 앱 기본값이자 Note10 망원 배율)
+  - 삭제: `SUPPORT_BACK_SECOND_TELE_CAMERA`, `BACK_SECOND_TELE_CAMERA_ID`, `BACK_SECOND_TELE_CAMERA_ZOOM_LEVEL`(순정에 없음)
+- XML 문법 검사 통과
+- 바꾸지 않은 순정 대비 차이(이슈 범위 밖, 실패 근거 없음)
+  - 전면 `FRONT_..._3840X2160_60FPS`, `FRONT_..._1920X1080_60FPS` `vdis`: 순정 false, 패치 true
+  - 후면 `1440X1440`, `1920X1440`, `2288X1080` `super-vdis`: 순정 false, 패치 true
+  - `DIGITAL_ZOOM_SHORTCUT_LIST`(5.0, 10.0), `SUPPORT_ZOOM_SHORTCUT_WITH_LENS_BUTTON`, `SUPPORT_CAMERA_ASSISTANT_AUTO_LENS_SWITCHING`
+- 분류: 버그 수정 → 다음 빌드 v1.0.2 예정. 빌드, 커밋은 사용자 지시 대기
+- 설치 후 확인 항목: 2x 버튼에서 망원(52) 전환(먼 피사체, 밝은 곳), 5x 버튼 사라짐, 후면 4K 60fps REQUEST ERROR 없음
+
+## 2026-12-11 01:52 make_rom 14차 결과 (Issue #3 camera-feature.xml 수정 반영, 사용자 지시 01:36)
+- 실행: 01:36:08 시작, 01:51:51 완료(15분 41초, 13차 8분 34초보다 김). `source buildenv.sh d1xks; DEBUG=false bash scripts/make_rom.sh -f`(릴리스). 콘솔 `oneui-9/make_rom-d1xks-14.console`
+- 결과: `OneROM/out/OneROM_Delta_9.0.1.1_20261211_d1xks-sign.zip` 5,152,042,465 B, SHA-256 `3d0f47a750667c88217b00050eaa2078f5698f616acd87f8626a7c840e3545e0`, `unzip -tq` 오류 없음
+- 콘솔: error/fail 0줄, `Can't open` 경고 284줄(13차와 같음)
+- work_dir `system/cameradata/camera-feature.xml` md5 `7aeba665...`(01:34 수정본과 일치)
+- 변경 내용은 Issue #3 xml 수정뿐(전면 60fps vdis 미변경). 분류 버그 수정 → v1.0.2 제안, 커밋·태그는 사용자 결정 대기
+- 설치 후 확인 항목: 01:34 절과 같음
+
+## 2026-12-11 09:13 14차 설치와 첫 부팅 확인 (사용자 지시 08:44)
+- data 유지 설치(13차 실행 중, CSC 같은 KOO, 배터리 94%). `adb.exe reboot recovery`(08:44:19) → 08:45:15 TWRP 3.7.1_12-ExtremeXT_v2 연결
+- sideload 시작 방법 변경: `adb shell twrp sideload`(OpenRecoveryScript) 대신 사용자가 TWRP 화면 Advanced > ADB Sideload로 직접 시작(Wipe Dalvik Cache, Wipe Cache 끔)
+- 전송 `adb.exe sideload` 08:57:44~09:11:43(adb exit 0, Total xfer 1.00x)
+- `/tmp/recovery.log`: `Updater process ended with RC=0`, `Install took 836 second(s)`, 이어서 cache 포맷. 12차, 13차와 달리 설치 결과가 로그에 남음 → 화면에서 직접 시작하는 방식이 정상 동작
+- 첫 부팅: `adb.exe reboot` 09:11:56, 09:13:24 `sys.boot_completed=1`. `ro.build.display.id` `OneROM Delta 9.0.1.1 (d1xks) (S721BXXSFEZJ1) 20261211`, KOO
+- `/system/cameradata/camera-feature.xml` md5 `7aeba665...`(14차 수정본과 일치)
+- `logcat -b crash` 비어 있음. KmxService 서명 `b378e95c`(Samsung 플랫폼) 유지
+- 다음: 사용자 카메라 확인(01:34 절의 설치 후 확인 항목)
+
+## 2026-12-11 09:21 14차 카메라 확인 결과와 망원 미사용 원인 분석 (사용자 보고 09:18)
+- 사용자 보고: 망원 전환은 10배까지 어느 배율에서도 안 됨. 배율 버튼 0.5x/1x/2x로 바뀌고 최대 10배. 4K 60fps 녹화 중·녹화 파일 이상 없음
+- 수집(09:18): `oneui-9/backup/logs-14/` logcat 전체 버퍼(218,154줄), crash 버퍼, `dumpsys media.camera`
+
+### 결과
+- 4K 60fps: REQUEST ERROR 0회 → vdis 순정 값 반영으로 해결
+- 배율 버튼: 사진 `[WIDE 500, NORMAL 1000, NORMAL_X2 2000]`, 동영상 60fps `[NORMAL 1000, NORMAL_X2 2000]` → 두 번째 망원 제거 반영
+- 망원: `runningPhysicalId` 0 = 6회, 2 = 2회, 52 = 0회. 09:14:12.666 `change fallback state(0 -> 1) ... lux(2097), objectDistance(25)` 후 해제 기록 없음
+- HAL 내부 번호: CAM(0) 광각 4032x3024, CAM(2) 망원(센서 4032x3024, Back_2), CAM(4) 초광각(4608x3456, Back_3)
+- 2x 선택 시 `not ready of cameraId(2) state(3) forcedly set to dualOperationMode(3 -> 1)` → 망원이 standby라 광각 디지털 확대로 고정
+
+### 순정 HAL 디스어셈블 (`vendor/lib/libexynoscamera3.so`, llvm-objdump-21, Thumb)
+- `ExynosCameraConfigurations::checkFallbackCondition`(0x17a45c)
+  - `1 <= objectDistance <= 39` 또는 `lux <= 768`(특정 모드 384)가 3프레임 연속 → fallback 1
+  - `objectDistance >= 50` 그리고 `lux >= 896`(특정 모드 512)이 30프레임 연속 → fallback 0
+  - 그 사이 값은 카운터 초기화. 함수 첫머리의 상태값 조건([+0x268], [+0x2e4], [+0x270])에 걸리면 판정 없이 반환
+- 2x 버튼 감지 `ExynosCameraMetadataConverter::translateScalerControlData`(0x101b7c~0x101bde)
+  - `새 배율 < 2.1` 그리고 `새 배율 - 이전 배율 >= 1.0` → "detect 2x Button"(1x→2x), 역방향도 같은 방식
+  - 감지 결과는 `m_updateCropRegion_vendor`의 "complete to processing 2x Button ... targetFallbackState" 처리로 이어짐
+- 이번 로그의 앱 요청: 2x 버튼 한 번에 `SAMSUNG_ANDROID_SCALER_ZOOM_RATIO`가 1.000→1.009→1.075→…→2.000(약 0.33초, 10단계), `TRANSIENT_ACTION(1)`. 한 요청 증가폭 최대 약 0.16 → 2x 버튼 감지 조건을 만족하지 못함(로그에 "detect 2x Button" 0회)
+- 판단: 순정 HAL은 2x 버튼을 "한 번에 1.0 이상 뛰는 배율"로 인식하고 이때 폴백을 풀어 망원으로 전환하는 구조. One UI 9 앱은 배율을 단계적으로 올려 이 경로가 동작하지 않음. 폴백 해제의 다른 경로(거리 50 이상·밝기 896 이상 30프레임)도 기록되지 않음. 거리 값이 계속 낮게 나오는지, 판정 자체가 호출되지 않는지는 로그로 확인 못함
+- `zoomInOutPhoto` vendor tag는 듀얼샷(줌 인·아웃 동시 촬영) 기능으로 2x 버튼과 무관
+- 앱 기능 키 비교: `SUPPORT_SEAMLESS_ZOOM`은 순정·패치·도너 모두 true. 단계적 배율을 끄는 키는 아직 찾지 못함
+
+### 새 크래시
+- 09:16:30 snap-service SIGABRT(`Edgetpu_M/prob_L2`) → Issue #5와 같음
+- 09:17:30 `com.samsung.faceservice` SIGSEGV: `libtensorflowlite_c.2.16.1` `TfLiteInterpreterGetInputTensor` null 역참조, 호출 `libImageCropper.camera.samsung.so`(`VZImageCropper.setImageByteBuf`, ICE 검출 모델). libImageCropper는 도너 S721B 원본(md5 `fa5717f0...`), 순정 N971N에는 없음. 모델 미존재 추정, 미확인
+
+## 2026-12-11 09:32 망원 전환 확인, Issue #3 해결 (사용자 결정)
+- 사용자 시험: 카메라를 원거리 피사체로 향하면 2배 줌에서 렌즈 전환, 근거리에서는 광각 유지
+- logcat(09:32 재수집, `backup/logs-14/logcat-all-0932.txt`)
+  - 09:30:01.694 `change fallback state(1 -> 0) ... lux(2126), objectDistance(409)`
+  - 09:30:02.444 `DispType(32->33) ... Zoom(2.000000,1.941180)`(망원 표시), `runningPhysicalId: 52` 2회
+  - 09:30:08.870 `change fallback state(0 -> 1) ... lux(2401), objectDistance(29)`(근거리로 되돌림)
+  - 디스어셈블한 판정 조건(거리 50 이상·밝기 896 이상이면 해제, 거리 39 이하면 폴백)과 일치
+- 09:21 절의 "앱 단계적 배율로 2x 버튼 감지 실패" 판단 정정: 망원 미사용의 원인은 근거리 피사체로 인한 폴백. 2x 버튼 감지 경로가 동작하지 않는 점은 남지만 거리 기준 전환은 정상
+- 사용자 결정: 거리 기준 폴백은 다른 갤럭시 기종 순정과 같은 동작이므로 추가 패치 불필요. 카메라 패치 완료, Issue #3 해결
+- Issue #3 반영 내용: 4K 60fps vdis 순정 값, 망원 배율 2.0, 두 번째 망원 키 제거(01:34 절). 14차 빌드
+- 바꾸지 않은 항목(전면 60fps vdis, super-vdis 등)은 실패 근거가 없어 현 상태 유지
+
+## 남은 일 (2026-12-11 09:32 기준)
 1. 사용자 실기기 확인: 보안 폴더 생성(초기화로 삭제됨), 계정 재로그인
 2. data 유지 설치 시 서명 기록 문제 재발 방지: 빌드마다 fingerprint를 바꾸는 방식 검토 여부 사용자 결정
-3. TWRP `twrp sideload`(OpenRecoveryScript) 사용 시 설치 후 sideload 대기로 돌아가는 현상: 설치 절차를 11차 방식으로 되돌릴지 결정
+3. TWRP `twrp sideload`(OpenRecoveryScript) 현상: 14차에서 화면 직접 시작 방식으로 정상 설치 확인(09:13 절). README 설치 절차 반영 여부 결정
 4. top-app `schedtune.boost` 0 원인 확인
-5. 4K 60fps `vdis` 값 결정(순정 `false`로 되돌릴지), 되돌린 뒤 같은 조건에서 REQUEST ERROR 재확인
+5. (해결) 4K 60fps REQUEST ERROR 0회(09:21 절)
 6. SensorService ENOSYS 등록 중단의 대상 API와 앱 영향 확인
-7. 카메라 Issue #3: 0.5x 초광각·전면 전환 로그 확인, `camera-feature.xml` 수정 방향(4K60 vdis, 렌즈 키 순정 기준 정리) 결정
+7. (해결) 카메라 Issue #3(09:32 절). GitHub 이슈 닫기와 14차 커밋·태그(v1.0.2) 여부 사용자 결정
+8. 카메라 Issue #4: 재현 시점 커널 로그 수집, 앱 쪽 후보(`SUPER_SLOW_MOTION_RECORDING_FPS`, `info="5"`, `SUPER_SLOW_MOTION_MAX_FRC_TIME`) 검토
+9. snap-service 크래시 Issue #5: libImageTagger 순정 파일 유지 여부 결정, 갤러리 인식 기능 영향 확인
+10. README 갱신 여부 결정: 상태 줄, 준비물 zip 이름·SHA-256(v1.0.1), 1장의 보안 폴더 문구(실기기에서 동작 확인)
+11. faceservice 크래시(libImageCropper ICE 모델) 원인 확인, 이슈 등록 여부 결정
