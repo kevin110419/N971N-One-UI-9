@@ -374,3 +374,30 @@
 2026-12-11 11:10  [확인] 사용자 보고: 촬영음 패치 정상. logcat: forced key 1 그대로, checkForcedShutterSound result=false, 스위치 끔 시 재생 안 함. crash 버퍼에 faceservice SIGSEGV 1건(11:03:41, 기존 항목)
 2026-12-11 11:14  [결정] 사용자: 15차를 v1.1.0으로 커밋·태그·push 허락
 2026-12-11 11:14  [문서] oneui-9-versions.md에 v1.1.0(15차) 행과 태그 설명 추가. 저장소 README.md는 계속 커밋 제외
+2026-12-11 11:14  [git] 커밋 325df26 "d1xks: v1.1.0 (build 15), camera shutter sound switch, super slow motion fps (#4)" (5개 파일: 촬영음 patch, camera-feature.xml, docs 사본 3개), 태그 v1.1.0, mine에 d1xks·v1.1.0 push. ls-remote로 d1xks = v1.1.0 = 325df26 확인. README.md 미포함
+2026-12-11 11:14  [수집] Issue #4 15차 실기기 로그: backup/logs-15/ (logcat 전체 255,763줄, crash, dumpsys media.camera), 기기 camera-feature.xml md5 79146bfb 확인
+2026-12-11 11:19  [조사] Issue #4 2단계(사용자 보고: 진입 가능, '동영상 저장 중…' 고정, 녹화 중단 불가) 원인 조사. 파일 수정·기기 조작 없음
+2026-12-11 11:21  [결정] 사용자: Issue #4 2단계(저장 중 표시 고정, 녹화 중단 불가)는 현 상태 유지, 알려진 문제로 기록
+2026-12-11 11:25  [지시] 사용자 결정: 롬 기기 정보를 SM-S721N(Galaxy S24 FE 한국판)으로 변경, Google Play 표시 값 확인 요청. 작업 시작
+2026-12-11 11:25  [조사] SM-S721N AP의 meta-data/fota.zip에서 SYSTEM/VENDOR build.prop, recovery prop.default 추출(firmware/SM-S721N_KOO/.tmp-props, 임시)
+2026-12-11 11:26  [문서] README.md(oneui-9/, OneROM/ 두 사본) 기능 상태 절을 기능 명칭과 Issue 링크만 남기도록 정리, Not working의 #4를 '슈퍼 슬로우 모션'으로 변경(사용자 지시). 미커밋
+2026-12-11 11:29  [조사] Google Play supported_devices.csv 확인: samsung/r12s/SM-S721N = Galaxy S24 FE, d1x/SM-N971N = Galaxy Note10 5G
+2026-12-11 11:31  [파일] target/d1xks/patches/product_abilist/redirect_vendor_props.py 생성(vendor 바이너리 prop 이름 같은 길이로 치환)
+2026-12-11 11:32  [명령] SM-S721N super.img에서 system, product 추출(simg2img, lpunpack, dump.erofs, 11:32~11:33)
+2026-12-11 11:33  [문서] 사용자 지시: 저장소 README.md 맨 위에 영문 버전 추가(한국어 본문은 바이트 그대로 아래 유지), 원본 oneui-9/README.md도 같은 내용으로 맞춤. 커밋 없음
+2026-12-11 11:33  [파일] target/d1xks/sff.sh: BRAND_NAME Galaxy S24 FE, FCC_ID 삭제
+2026-12-11 11:33  [파일] unica/mods/csc/customize.sh: SAOMC 모델명 치환 기준을 표시 모델(ro.product.system.model)로 변경
+2026-12-11 11:34  [파일] target/d1xks/patches/product_abilist/customize.sh: 기기 정보 블록을 SM-S721N 값으로 교체, vendor prop 우회 추가
+2026-12-11 11:35  [검증] 지난 빌드 build.prop 사본에 새 블록 실행(vendor 치환은 dry-run 51곳), 임시 추출 파일 삭제. 빌드 안 함, 커밋 없음
+2026-12-11 11:43  [지시] 사용자: 16차 빌드 시작 지시
+2026-12-11 11:43  [빌드] make_rom 16차 시작 (11:43:49, 릴리스 -f, SM-S721N 기기 정보 변경 반영, 콘솔 oneui-9/make_rom-d1xks-16.console)
+2026-12-11 11:52  [빌드] make_rom 16차 성공 (8분 57초, 11:43:49~11:52:46, 릴리스), out/OneROM_Delta_9.0.1.1_20261211-2_d1xks-sign.zip 5,152,099,193 B. vendor prop 치환 43곳(s10-runtime32 8곳 누락)
+2026-12-11 11:53  [파일] product_abilist/customize.sh: redirect_vendor_props.py 호출을 파일 맨 끝(legacy32 s10-runtime32 추가 뒤)으로 이동. 16차 work_dir dry-run 남은 대상 8곳 확인. 빌드 안 함
+2026-12-11 12:35  [지시] 사용자: 17차 빌드 시작 지시
+2026-12-11 12:35  [빌드] make_rom 17차 시작 (12:35:11, 릴리스 -f, vendor 치환 호출 위치 수정 반영, 콘솔 oneui-9/make_rom-d1xks-17.console)
+2026-12-11 12:44  [빌드] make_rom 17차 성공 (9분 44초, 12:35:13~12:44:58, 릴리스), out/OneROM_Delta_9.0.1.1_20261211-3_d1xks-sign.zip 5,152,105,209 B, SHA-256 215d2597...0cc0a23b. vendor prop 치환 51곳, 남은 원래 이름 0곳
+2026-12-11 12:55  [지시] 사용자: 17차 기기 설치 지시. 기기는 TWRP sideload 상태로 연결(R3CN30BLPDJ)
+2026-12-11 12:55  [설치] 17차 zip adb.exe sideload 시작(12:55:33, data 유지)
+2026-12-11 13:23  [설치] 17차 sideload 완료(12:55:33~13:23:48, adb exit 0, Total xfer 1.00x). recovery.log "script succeeded", Install took 1691초. 리커버리는 OrangeFox(product fox_d1x). 재부팅 전
+2026-12-11 15:25  [지시] 사용자: 17차 실기기 확인, 정상 적용 보고. 커밋 지시
+2026-12-11 15:25  [문서] 13:23 설치 절, 15:25 확인·버전 절 추가. versions.md에 v1.2.0(16차), v1.2.1(17차) 행 추가. docs 사본을 OneROM/docs로 복사

@@ -47,6 +47,9 @@ fi
 LOG "- Patching CSC model"
 SOURCE_MODEL=$(echo -n "$SOURCE_FIRMWARE" | cut -d "/" -f 1)
 TARGET_MODEL=$(echo -n "$TARGET_FIRMWARE" | cut -d "/" -f 1)
+# 기기 패치가 표시 모델(ro.product.system.model)을 donor와 다른 값으로 바꾼 경우 CSC 모델명도 그 값으로 맞춤 (d1xks: SM-S721N)
+DISPLAY_MODEL="$(GET_PROP "system" "ro.product.system.model")"
+[ -n "$DISPLAY_MODEL" ] && [ "$DISPLAY_MODEL" != "$SOURCE_MODEL" ] && TARGET_MODEL="$DISPLAY_MODEL"
 find "$WORK_DIR/optics" -type f -exec sed -i "s/SAOMC_${CSC_SOURCE_MODEL}/SAOMC_${TARGET_MODEL}/g" {} +
 
 LOG_STEP_IN "- Patching CSC Features"

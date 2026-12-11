@@ -2,19 +2,100 @@
 SET_PROP "vendor" "ro.zygote" "zygote64"
 
 # Display Density & Scaling (lock across all partitions to prevent reboot shrinking)
-TARGET_MODEL_NAME="${TARGET_ASSERT_MODEL%%:*}"
-TARGET_MODEL_NAME="${TARGET_MODEL_NAME:-SM-N971N}"
 for part in system vendor product odm; do
     SET_PROP "$part" "ro.sf.lcd_density" "$TARGET_LCD_DENSITY"
     SET_PROP "$part" "ro.sf.init.lcd_density" "$TARGET_LCD_DENSITY"
-    SET_PROP "$part" "ro.product.${part}.model" "$TARGET_MODEL_NAME"
-    SET_PROP "$part" "ro.product.${part}.name" "$TARGET_CODENAME"
-    SET_PROP "$part" "ro.product.${part}.device" "d1x"
 done
-SET_PROP "system" "ro.product.model" "$TARGET_MODEL_NAME"
-SET_PROP "system" "ro.product.name" "$TARGET_CODENAME"
-SET_PROP "system" "ro.product.device" "d1x"
-SET_PROP "system" "ro.build.product" "d1x"
+
+# 기기 정보: 롬 전체(설정, Google Play, 앱)에 Galaxy S24 FE 한국판(SM-S721N)으로 표시
+# Note10은 공식 One UI 4.1까지만 지원되어 One UI 9와 모순이므로 donor 계열 한국 모델 사용 (사용자 결정 2026-12-11)
+# 값 출처: SM-S721N/KOO S721NKSUFEZJB 펌웨어 AP의 meta-data/fota.zip (SYSTEM/build.prop, VENDOR/build.prop)
+# 실기기 S721N의 ro.build.fingerprint = samsung/r12sksx/r12s:17/CP2A.260605.016/S721NKSUFEZJB:user/release-keys
+# (init이 ro.product.brand/name/device와 build id, incremental로 조합)
+DISPLAY_MODEL="SM-S721N"
+DISPLAY_NAME="r12sksx"
+DISPLAY_DEVICE="r12s"
+DISPLAY_SYSTEM_DEVICE="essi"
+DISPLAY_PDA="S721NKSUFEZJB"
+DISPLAY_BUILD_ID="CP2A.260605.016"
+DISPLAY_VENDOR_FINGERPRINT="samsung/r12sksx/r12s:14/UP1A.231005.007/S721NKSUFEZJB:user/release-keys"
+
+# donor(SOURCE_FIRMWARE)의 build id가 S721N 펌웨어와 다르면 실제로 존재하지 않는 지문 조합이 되므로 중단
+SOURCE_BUILD_ID_CHECK="$(GET_PROP "system" "ro.build.id")"
+if [[ "$SOURCE_BUILD_ID_CHECK" != "$DISPLAY_BUILD_ID" ]]; then
+    LOGE "donor build id ($SOURCE_BUILD_ID_CHECK) != $DISPLAY_MODEL build id ($DISPLAY_BUILD_ID): update DISPLAY_* values from the matching $DISPLAY_MODEL firmware"
+    exit 1
+fi
+DISPLAY_RELEASE="$(GET_PROP "system" "ro.build.version.release")"
+DISPLAY_SYSTEM_FINGERPRINT="samsung/$DISPLAY_NAME/$DISPLAY_SYSTEM_DEVICE:$DISPLAY_RELEASE/$DISPLAY_BUILD_ID/$DISPLAY_PDA:user/release-keys"
+DISPLAY_DESCRIPTION="$DISPLAY_NAME-user $DISPLAY_RELEASE $DISPLAY_BUILD_ID $DISPLAY_PDA release-keys"
+
+# 순정 vendor가 보던 값 (아래 vendor prop 우회용). 순정 펌웨어 build.prop에서 읽음
+STOCK_FW_DIR="$FW_DIR/$(cut -d "/" -f 1 <<< "$TARGET_FIRMWARE")_$(cut -d "/" -f 2 <<< "$TARGET_FIRMWARE")"
+STOCK_MODEL="$(GET_PROP "$STOCK_FW_DIR/vendor/build.prop" "ro.product.vendor.model")"
+STOCK_NAME="$(GET_PROP "$STOCK_FW_DIR/vendor/build.prop" "ro.product.vendor.name")"
+STOCK_DEVICE="$(GET_PROP "$STOCK_FW_DIR/vendor/build.prop" "ro.product.vendor.device")"
+STOCK_VENDOR_FINGERPRINT="$(GET_PROP "$STOCK_FW_DIR/vendor/build.prop" "ro.vendor.build.fingerprint")"
+STOCK_FLAVOR="$(GET_PROP "$STOCK_FW_DIR/system/system/build.prop" "ro.build.flavor")"
+STOCK_BUILD_PRODUCT="$(GET_PROP "$STOCK_FW_DIR/system/system/build.prop" "ro.build.product")"
+for v in STOCK_MODEL STOCK_NAME STOCK_DEVICE STOCK_VENDOR_FINGERPRINT STOCK_FLAVOR STOCK_BUILD_PRODUCT; do
+    if [[ -z "${!v}" ]]; then
+        LOGE "$v is empty: stock build.prop not found in $STOCK_FW_DIR"
+        exit 1
+    fi
+done
+
+# system, product: 실기기 S721N과 같이 device는 essi
+for part in system product; do
+    SET_PROP "$part" "ro.product.${part}.model" "$DISPLAY_MODEL"
+    SET_PROP "$part" "ro.product.${part}.name" "$DISPLAY_NAME"
+    SET_PROP "$part" "ro.product.${part}.device" "$DISPLAY_SYSTEM_DEVICE"
+    SET_PROP "$part" "ro.build.PDA" "$DISPLAY_PDA"
+    SET_PROP "$part" "ro.build.version.incremental" "$DISPLAY_PDA"
+    SET_PROP "$part" "ro.build.description" "$DISPLAY_DESCRIPTION"
+done
+SET_PROP "system" "ro.system.build.fingerprint" "$DISPLAY_SYSTEM_FINGERPRINT"
+SET_PROP "system" "ro.system.build.version.incremental" "$DISPLAY_PDA"
+SET_PROP "product" "ro.product.build.fingerprint" "$DISPLAY_SYSTEM_FINGERPRINT"
+SET_PROP "product" "ro.product.build.version.incremental" "$DISPLAY_PDA"
+
+# vendor, odm: 실기기 S721N과 같이 device는 r12s
+# vendor의 build id, Android 버전, sdk 값은 실제 vendor(Android 12) 동작에 쓰이므로 그대로 둠
+for part in vendor odm; do
+    SET_PROP "$part" "ro.product.${part}.model" "$DISPLAY_MODEL"
+    SET_PROP "$part" "ro.product.${part}.name" "$DISPLAY_NAME"
+    SET_PROP "$part" "ro.product.${part}.device" "$DISPLAY_DEVICE"
+    SET_PROP "$part" "ro.${part}.build.fingerprint" "$DISPLAY_VENDOR_FINGERPRINT"
+    SET_PROP "$part" "ro.${part}.build.version.incremental" "$DISPLAY_PDA"
+done
+
+# Build.MODEL, Build.PRODUCT, Build.DEVICE (Google Play는 Device + Model로 기기 이름 결정: r12s + SM-S721N = Galaxy S24 FE)
+SET_PROP "system" "ro.product.model" "$DISPLAY_MODEL"
+SET_PROP "system" "ro.product.name" "$DISPLAY_NAME"
+SET_PROP "system" "ro.product.device" "$DISPLAY_DEVICE"
+SET_PROP "system" "ro.build.product" "$DISPLAY_DEVICE"
+# unica/patches/miscs가 system에 넣은 순정 flavor(인물 사진 모드용)는 아래 우회 prop으로 옮김
+# product build.prop의 flavor가 system 값을 덮어쓰므로(init은 product를 나중에 읽음) 두 곳 모두 지정
+for part in system product; do
+    SET_PROP "$part" "ro.build.flavor" "$DISPLAY_NAME-user"
+done
+
+# vendor prop 우회: 순정 vendor 바이너리가 읽는 prop 이름을 같은 길이의 ro.d1xks.* 로 바꾸고 순정 값을 넣음
+# 카메라 알고리즘, RIL, 지문 인증, GPS, Widevine 등이 이전과 같은 값(Note10)을 읽게 하는 용도
+# 제외: EXIF 기록(libexynoscamera3, libjpegencoder_sw.unifunc)과 Wi-Fi Direct/WPS 기기 정보(wpa_supplicant)는 S721N 표시
+SET_PROP "system" "ro.d1xks.p.model" "$STOCK_MODEL"
+SET_PROP "system" "ro.d1xks.p.name" "$STOCK_NAME"
+SET_PROP "system" "ro.d1xks.p.device" "$STOCK_DEVICE"
+SET_PROP "system" "ro.d1xks.flavor" "$STOCK_FLAVOR"
+SET_PROP "system" "ro.d1xks.product" "$STOCK_BUILD_PRODUCT"
+SET_PROP "system" "ro.d1xks.p.vendor.model" "$STOCK_MODEL"
+SET_PROP "system" "ro.d1xks.p.vendor.name" "$STOCK_NAME"
+SET_PROP "system" "ro.d1xks.p.vendor.device" "$STOCK_DEVICE"
+SET_PROP "system" "ro.d1xks.vendor.fingerprint" "$STOCK_VENDOR_FINGERPRINT"
+if ! grep -q "^ro\.d1xks\. " "$WORK_DIR/system/system/etc/selinux/plat_property_contexts"; then
+    echo -e "\nro.d1xks. u:object_r:build_prop:s0" >> "$WORK_DIR/system/system/etc/selinux/plat_property_contexts"
+fi
+# vendor 바이너리 치환은 이 파일 맨 끝에서 실행 (s10-runtime32 등 vendor 파일을 모두 추가한 뒤)
 
 ADD_TO_WORK_DIR "$TARGET_FIRMWARE" "system" "system/bin/prepare_param.sh"
 
@@ -317,3 +398,21 @@ DELETE_FROM_WORK_DIR "system" "system/etc/init/fabric_crypto.rc"
 DELETE_FROM_WORK_DIR "system" "system/etc/vintf/manifest/fabric_crypto_manifest.xml"
 DELETE_FROM_WORK_DIR "system" "system/lib64/vendor.samsung.hardware.security.fkeymaster-V1-cpp.so"
 DELETE_FROM_WORK_DIR "system" "system/lib64/vendor.samsung.hardware.security.fkeymaster-V1-ndk.so"
+
+# vendor prop 우회 치환 (위 기기 정보 블록 참고)
+# legacy32/stage-runtime.sh가 vendor/lib/s10-runtime32와 32비트 서비스를 추가한 뒤에 실행해야 그 파일들도 치환됨
+python3 "$MODPATH/redirect_vendor_props.py" \
+    --keep "bin/hw/wpa_supplicant" \
+    --keep "lib/libexynoscamera3.so" \
+    --keep "lib/s10-runtime32/libexynoscamera3.so" \
+    --keep "lib/libjpegencoder_sw.unifunc.so" \
+    "$WORK_DIR/vendor" \
+    "ro.product.model=ro.d1xks.p.model" \
+    "ro.product.name=ro.d1xks.p.name" \
+    "ro.product.device=ro.d1xks.p.device" \
+    "ro.build.flavor=ro.d1xks.flavor" \
+    "ro.build.product=ro.d1xks.product" \
+    "ro.product.vendor.model=ro.d1xks.p.vendor.model" \
+    "ro.product.vendor.name=ro.d1xks.p.vendor.name" \
+    "ro.product.vendor.device=ro.d1xks.p.vendor.device" \
+    "ro.vendor.build.fingerprint=ro.d1xks.vendor.fingerprint" || exit 1

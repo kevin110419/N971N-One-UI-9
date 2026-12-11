@@ -1167,7 +1167,114 @@
 - 같은 crash 버퍼에 11:03:41 faceservice SIGSEGV(`androidx.work-3`) 1건. 14차부터 있던 남은 일 11번 항목과 같은 프로세스, 이번 변경과 무관
 - 결론: 촬영음 기능 완료. 버전 분류는 기능 추가(`v1.1.0` 후보), 커밋·태그는 사용자 결정 대기
 
-## 남은 일 (2026-12-11 11:10 기준)
+## 2026-12-11 11:14 v1.1.0 커밋, push (사용자 결정)
+- 분류: 기능 추가(카메라 촬영음 스위치) → `v1.1.0`(15차). Issue #4 xml 수정도 15차 빌드 소스라 같은 커밋에 포함
+- 커밋 `325df26`: 촬영음 smali 패치, `camera-feature.xml`, `docs/` 사본 3개(progress.log, progress.md, versions.md). 태그 `v1.1.0`
+- 스테이징 확인: 두 소스 파일의 `git hash-object --no-filters`와 인덱스 해시 일치, md5가 15차 빌드 시작 시 기록 값과 일치
+- push: `mine` d1xks(`d4412c4..325df26`), v1.1.0. `git ls-remote`로 원격 d1xks = v1.1.0 = 325df26 확인
+- 저장소 `README.md`는 계속 커밋 제외(작업 트리 수정 상태). 저장소 `docs/` 사본에는 11:14 git 기록과 이 절이 없음(커밋 뒤에 기록)
+
+## 2026-12-11 11:19 Issue #4 2단계: 슈퍼 슬로우 '동영상 저장 중…' 고정 원인 (사용자 보고)
+- 사용자 보고(15차, v1.1.0): 모드 진입 가능. 진입 직후부터 '동영상 저장 중…' 표시가 사라지지 않음. 녹화 버튼 후 중단 불가
+- 수집(11:14): `backup/logs-15/` logcat 전체, crash, `dumpsys media.camera`. 기기 `camera-feature.xml` md5 `79146bfb...`(09:49 수정본)
+
+### 1단계 해결 확인
+- `Set framerate (denominator=60)`, `extendedmode=3` 후 `VIDIOC_S_FMT` 실패 없음. SSM 버퍼(`SSM_BUF` 68개) 할당, 미리보기 정상
+
+### 로그 흐름 (첫 세션 11:09:11~11:09:49)
+- 11:09:11.754 모드 진입과 동시에 배경 녹화 시작(`STARTING -> RECORDING`, `MediaRecorderJNI: start`, `setMaxDuration(-1)`)
+- 11:09:12.005 MediaRecorder `onInfo 901(0)`(경과 시간 0 신호). 이후 500ms 간격 901
+- 11:09:23.653 녹화 버튼 → `startSuperSlowMotionRecording`, HAL `SUPER_SLOW_MOTION_TRIGGER(1)`, SSM 상태 2
+- 11:09:26.28~26.75 HAL `RESULT ERROR`(errorCode 3) 약 60회, 앱 `onRecordRequestError : 5` 60회
+- 11:09:26.772 SSM 상태 1, 11:09:27.774 메시지 1, 2. 이후 녹화 종료 이벤트 없음
+- 11:09:40.322 뒤로 가기 → `showPopup : SUPER_SLOW_MOTION_WAIT_FOR_SAVING_FINISHED`
+- 11:09:49 모드 종료 시에야 `RECORDING -> STOPPING -> IDLE`
+
+### '동영상 저장 중…' 표시 원인
+- 표시 요소: 스타일 `SuperSlowMotionSaveProcessingNotice`(`record_saving_warning`, 시간 제한 없는 토스트)
+- One UI 9 앱 `se/d.smali` `m(JJ)`(녹화 경과 시간 콜백): 배경 녹화 플래그 `A`가 켜져 있고 경과 시간이 0이면 이 토스트와 진행 표시를 띄움
+- 순정 One UI 4.1 앱 `SuperSlowMotionPresenter.onRecordingTick`: `mIsBackgroundRecording && isFrcSupported()`일 때만 같은 처리. `isFrcSupported()`는 `SUPPORT_SUPER_SLOW_MOTION_FRC_FIXED` 또는 FRC 설정 켜짐. 순정 xml에는 FRC 키 없음, 설정 기본값 0 → 순정에서는 이 경로를 타지 않음
+- One UI 9 앱은 FRC 조건 없이 "경과 시간 0 = FRC 인코딩 시작"으로 판단. Note10 순정 HAL은 모드 진입부터 녹화 스트림을 60fps로 채워 경과 시간 0 신호가 진입 직후 도착 → 진입하자마자 저장 중 표시
+
+### 녹화 중단 불가 원인
+- 녹화 버튼 시 플래그 `B`(슈퍼 슬로우 녹화 중) 설정. `B`는 녹화 이벤트 STOPPED(`A(Lx8/h1;)V`)에서만 해제
+- `B`가 켜진 동안 녹화 버튼은 `Returned because it's on super slow recording`, 뒤로 가기는 저장 대기 팝업
+- 녹화 종료 이벤트를 발생시키는 신호는 확인 못함. MediaRecorder onInfo 코드 표(800, 801, 802, 803, 901, 902, 905, 906)에 SSM 전용 코드 없음, 최대 길이 제한도 없음(-1). 순정 앱 presenter의 상태 처리(상태 1 → 메시지 1, 2)도 One UI 9와 같은 구조
+- 촬영 직후 HAL `RESULT ERROR` 60회가 순정에서도 나오는 동작인지 확인 못함
+
+### 결론
+- 1단계(진입 실패)는 해결. 2단계는 One UI 9 앱의 SSM 처리 흐름이 Note10 HAL(2019년 SSM 구현)의 동작과 맞지 않아 발생
+- xml 키로 바꿀 수 있는 부분은 찾지 못함. 수정하려면 카메라 앱 smali 수정(최소 `m(JJ)`의 FRC 조건 복원, 녹화 종료 경로 추가)이 필요하고 종료 경로는 추가 분석 필요
+
+### 선택지 (사용자 결정 대기)
+1. 카메라 앱 smali 추가 분석과 수정
+2. `SHOOTING_MODE_SUPER_SLOW_MOTION`을 `enable="false"`로 비활성화, README Not supported에 기록
+3. 현 상태 유지(알려진 문제로 기록)
+
+## 2026-12-11 11:21 Issue #4 2단계 현 상태 유지 (사용자 결정)
+- 저장 중 표시 고정과 녹화 중단 불가(11:19 절)는 수정하지 않고 알려진 문제로 기록
+- 유지되는 상태: 슈퍼 슬로우 모드 진입과 미리보기는 가능(15차 xml 수정). 녹화 버튼 후 중단 불가, 모드를 나가면 녹화 종료
+- 카메라 앱 smali, camera-feature.xml 변경 없음
+
+## 2026-12-11 11:26 README 기능 상태 절 정리 (사용자 지시)
+- 대상: `oneui-9/README.md`, `oneui-9/OneROM/README.md`(두 파일 동일)
+- What works, Not working, Not supported 항목을 기능 명칭만 남기고 기반 기술과 상세 설명 삭제. Issue 링크(#3, #4, #5)는 유지
+- Not working의 #4 문구: "슈퍼 슬로우 모션 진입 시 카메라 앱 크래시" → "슈퍼 슬로우 모션"
+- "기준" 줄(v1.0.1 zip 이름, 날짜)과 #3 항목(v1.0.2에서 해결)은 이번 지시 범위 밖이라 유지. 커밋 없음
+
+## 2026-12-11 11:35 기기 정보를 SM-S721N으로 변경 (사용자 결정)
+- 결정 근거: Note10은 공식 One UI 4.1까지만 지원되어 One UI 9 롬에서 Note10으로 표시되면 모순. 후보(S24 FE, S24, S23 FE, S23/S24 Ultra) 중 donor 계열이고 CSC(SM-S721N/KOO)와 일치하는 SM-S721N 선택
+- 값 출처: SM-S721N/KOO S721NKSUFEZJB AP의 meta-data/fota.zip(SYSTEM/VENDOR build.prop)과 super의 system(floating_feature.xml), product(build.prop). 임시 추출 후 삭제
+  - model SM-S721N, name r12sksx, device r12s(vendor, odm), essi(system, product), PDA S721NKSUFEZJB, build id CP2A.260605.016(donor S721B와 같음)
+  - 실기기 ro.build.fingerprint = `samsung/r12sksx/r12s:17/CP2A.260605.016/S721NKSUFEZJB:user/release-keys`
+  - 한국판 floating_feature에는 FCC_ID 항목 없음, BRAND_NAME = Galaxy S24 FE
+- Google Play: 기기 이름은 supported_devices.csv의 Device(ro.product.device) + Model(ro.product.model)로 결정. `r12s` + `SM-S721N` = Galaxy S24 FE(목록 확인)
+- 수정 파일
+  - `target/d1xks/patches/product_abilist/customize.sh`: system, product, vendor, odm의 ro.product.<파티션>.model/name/device, ro.product.model/name/device, ro.build.product, ro.build.flavor(system, product), PDA, incremental, description, 파티션별 fingerprint를 S721N 값으로 지정. donor build id가 S721N과 다르면 빌드 중단
+  - `target/d1xks/patches/product_abilist/redirect_vendor_props.py`(신규): 순정 vendor 바이너리의 prop 이름을 같은 길이의 `ro.d1xks.*`로 치환해 순정 값(SM-N971N, d1xks, d1x, d1xks-user, 순정 vendor fingerprint)을 계속 읽게 함. 앞뒤가 NUL인 정확한 일치만 치환. SELinux는 `ro.d1xks.` → build_prop(plat_property_contexts에 추가)
+  - `target/d1xks/sff.sh`: BRAND_NAME Galaxy S24 FE, FCC_ID 삭제
+  - `unica/mods/csc/customize.sh`: optics의 SAOMC 모델명 치환을 표시 모델 기준으로 변경(d1xks는 SM-S721N → SM-S721N, 치환 없음). 표시 모델이 donor와 같은 다른 타겟은 기존 동작 유지
+- vendor 우회 대상(지난 빌드 work_dir/vendor dry-run 51곳): 카메라 알고리즘(livefocus, DualCamBokeh, MultiFrameProcessing, dualcam_refocus, arcsoft, Beauty, unihal), RIL(libsec-ril, libsecril-client), 지문(libbauthserver), GPS(gpsd), Widevine(libwvhidl, libwvdrmengine), NPU(libsnap*), libdk_vnd_service_core, s10-runtime32 라이브러리
+- 우회 제외(S721N 표시): EXIF 기록(`lib/libexynoscamera3.so`, `lib/s10-runtime32/libexynoscamera3.so`, `lib/libjpegencoder_sw.unifunc.so`: manufacturer, model, PDA를 함께 읽는 EXIF 패턴), Wi-Fi Direct/WPS 기기 정보(`bin/hw/wpa_supplicant`)
+- 발견: 지금까지 product build.prop의 `ro.build.flavor=r12sxxx-user`가 unica/patches/miscs의 system 값(d1xks-user)을 덮어써서 "Fix portrait mode" 설정이 실제로는 적용되지 않았음. 이번 변경으로 카메라 라이브러리는 `ro.d1xks.flavor=d1xks-user`(순정 값)를 읽게 됨. 인물 사진 모드 동작 변화 여부는 실기기에서 확인 필요
+- 바꾸지 않은 값
+  - `ro.factory.model=SM-N971N`: 엣지 라이팅 모서리 반경 선택용(unica/patches/miscs, edge_lighting 패치)
+  - `ro.product.board`, `ro.board.platform`, `ro.soc.*`, `ro.hardware*`: 실제 칩 정보. HAL 로딩과 GPU 드라이버 선택에 쓰임
+  - vendor의 build id, Android 버전, sdk: 실제 vendor(Android 12) 동작에 쓰임
+  - 부트로더(`ro.bootloader`)와 베이스밴드(`gsm.version.baseband`): 부트로더와 모뎀이 넣는 값이라 build.prop으로 바꿀 수 없음
+  - 롬 식별값 `ro.onerom.device=d1xks`, 빌드 번호의 `(d1xks)`: 롬 대상 기기 표시
+  - `vendor/odm/etc/build.prop`: odm 파티션이 있어 기기에서 읽지 않음
+- 검증: 지난 빌드 build.prop 사본에 새 블록 실행 → Build.MODEL SM-S721N, DEVICE r12s, PRODUCT r12sksx, 계산한 FINGERPRINT가 실기기 S721N 값과 일치. 빌드 번호 `OneROM Delta 9.0.1.1 (d1xks) (S721NKSUFEZJB) <날짜>`. 빌드 안 함, 커밋 없음
+
+## 2026-12-11 11:53 16차 빌드 결과, vendor 치환 누락 8곳 수정
+- 16차: 11:43:49~11:52:46(8분 57초), 릴리스. `out/OneROM_Delta_9.0.1.1_20261211-2_d1xks-sign.zip` 5,152,099,193 B. 콘솔 `oneui-9/make_rom-d1xks-16.console`
+- 반영 확인(work_dir): system, product, vendor, odm의 model SM-S721N, ro.product.device r12s, name r12sksx, PDA S721NKSUFEZJB, flavor r12sksx-user(system, product), 파티션별 fingerprint, 빌드 번호 `OneROM Delta 9.0.1.1 (d1xks) (S721NKSUFEZJB) 20261211`, BRAND_NAME Galaxy S24 FE, FCC_ID 없음, optics `SAOMC_SM-S721N`
+- 문제: vendor prop 치환이 43곳으로 11:35 dry-run(51곳)보다 적음
+  - 원인: 같은 customize.sh 뒷부분(`legacy32/stage-runtime.sh`)이 `vendor/lib/s10-runtime32`를 치환 뒤에 추가함
+  - 누락 파일: s10-runtime32의 libgraphicsenv, libsecril-client, libsfplugin_ccodec, libstagefright, libwvhidl, unihal_main@2.1(8곳). 16차 zip에서는 이 32비트 라이브러리들(카메라 provider, RIL 클라이언트, Widevine 경로)이 S721N 값을 읽음
+- 수정: `redirect_vendor_props.py` 호출을 customize.sh 맨 끝으로 이동. 16차 최종 work_dir/vendor dry-run에서 남은 대상이 위 8곳뿐임을 확인. 빌드 안 함
+
+## 2026-12-11 12:44 17차 빌드 결과 (SM-S721N 기기 정보, vendor 치환 51곳)
+- 17차: 12:35:13~12:44:58(9분 44초), 릴리스. `out/OneROM_Delta_9.0.1.1_20261211-3_d1xks-sign.zip` 5,152,105,209 B, SHA-256 `215d259702d31291235b74fca341ed1b346ba2b08f875ed01ca1eaf00cc0a23b`. 콘솔 `oneui-9/make_rom-d1xks-17.console`
+- vendor prop 치환 51곳(s10-runtime32 8곳 포함), 치환 안 된 일치 0곳. 결과 work_dir/vendor 재검사에서 제외 4개 파일 외에 원래 prop 이름 0곳
+- system build.prop: ro.product.model SM-S721N, name r12sksx, device r12s, 빌드 번호 `OneROM Delta 9.0.1.1 (d1xks) (S721NKSUFEZJB) 20261211`, ro.d1xks.* 9개
+- 경고 수(No fs_config entry 310, Can't open 284)는 16차와 같음
+- 16차 zip(`-2`)은 s10-runtime32 치환 누락본이라 사용하지 않음
+
+## 2026-12-11 13:23 17차 설치 (data 유지)
+- `adb.exe sideload`(Windows platform-tools), 12:55:33~13:23:48, adb 종료 코드 0, Total xfer 1.00x
+- 리커버리 로그: `script succeeded: result was [ ]`, `Process ended with no errors`, `Install took 1691 second(s)`
+- 설치 시간 1691초로 14차(836초), 15차(671초)보다 김. 리커버리가 TWRP 3.7.1이 아니라 OrangeFox(`product:fox_d1x`)로 바뀐 상태. 시간 차이 원인은 확인하지 않음
+
+## 2026-12-11 15:25 17차 실기기 확인, v1.2.1 커밋 (사용자 보고, 사용자 결정)
+- 사용자 보고: 17차 실기기에서 기기 정보 변경이 정상 적용됨
+- 버전 분류
+  - 16차 `v1.2.0`(기능): 기기 정보 SM-S721N 변경. zip은 s10-runtime32 치환 누락본이라 사용하지 않음, 소스는 커밋하지 않음(태그 없음)
+  - 17차 `v1.2.1`(수정): vendor prop 치환 호출 위치 수정(s10-runtime32 8곳 포함)
+- 커밋 대상: `target/d1xks/patches/product_abilist/customize.sh`, `redirect_vendor_props.py`(신규), `target/d1xks/sff.sh`, `unica/mods/csc/customize.sh`, `docs/` 사본 3개(progress.log, progress.md, versions.md). 네 소스 파일 수정 시각(11:31~11:53)이 17차 빌드 시작(12:35) 이전이라 17차 빌드 소스와 같음
+- 저장소 `README.md`는 계속 커밋 제외(11:26, 11:33 수정분 포함). 태그 `v1.2.1`과 push는 사용자 결정 대기
+
+## 남은 일 (2026-12-11 15:25 기준)
 1. 사용자 실기기 확인: 보안 폴더 생성(초기화로 삭제됨), 계정 재로그인
 2. data 유지 설치 시 서명 기록 문제 재발 방지: 빌드마다 fingerprint를 바꾸는 방식 검토 여부 사용자 결정
 3. TWRP `twrp sideload`(OpenRecoveryScript) 현상: 14차에서 화면 직접 시작 방식으로 정상 설치 확인(09:13 절). README 설치 절차 반영 여부 결정
@@ -1175,8 +1282,9 @@
 5. (해결) 4K 60fps REQUEST ERROR 0회(09:21 절)
 6. SensorService ENOSYS 등록 중단의 대상 API와 앱 영향 확인
 7. (해결) 카메라 Issue #3, v1.0.2 커밋·push, 이슈 닫음(09:38 절)
-8. 카메라 Issue #4: xml 수정 완료(09:49 절), 15차 빌드에 포함(10:13 절). 실기기 슈퍼 슬로우 촬영·저장 확인, 이슈 댓글 여부 결정
+8. 카메라 Issue #4: 진입 실패 해결(15차). 저장 중 표시 고정·녹화 중단 불가는 알려진 문제로 유지(11:21 절). README #4 문구 갱신 완료(11:26 절). 이슈 댓글 여부 결정
 9. snap-service 크래시 Issue #5: libImageTagger 순정 파일 유지 여부 결정, 갤러리 인식 기능 영향 확인
 10. README 갱신 여부 결정: 상태 줄, 준비물 zip 이름·SHA-256(v1.0.2 = 14차 zip), 1장의 보안 폴더 문구, 기능 상태 절의 #3 항목(해결됨). 저장소 README.md는 미커밋 수정 상태
 11. faceservice 크래시(libImageCropper ICE 모델) 원인 확인, 이슈 등록 여부 결정
-12. (해결) 카메라 촬영음 패치: 15차 실기기 확인 완료(11:10 절). 15차 버전(기능 추가 → v1.1.0 후보) 커밋·태그 여부 결정
+12. (해결) 카메라 촬영음 패치: 15차 실기기 확인(11:10 절), v1.1.0 커밋·push(11:14 절)
+13. (해결) SM-S721N 기기 정보(11:35, 11:53, 12:44 절): 17차 설치(13:23 절), 사용자 실기기 확인, `v1.2.1` 커밋(15:25 절). 태그 `v1.2.1`과 push 여부 사용자 결정
