@@ -1067,15 +1067,116 @@
 - Issue #3 반영 내용: 4K 60fps vdis 순정 값, 망원 배율 2.0, 두 번째 망원 키 제거(01:34 절). 14차 빌드
 - 바꾸지 않은 항목(전면 60fps vdis, super-vdis 등)은 실패 근거가 없어 현 상태 유지
 
-## 남은 일 (2026-12-11 09:32 기준)
+## 2026-12-11 09:38 v1.0.2 커밋, push, Issue #3 닫음 (사용자 결정)
+- 분류: 버그 수정 → `v1.0.2`(14차)
+- 커밋 `d4412c4`: `target/d1xks/patches/camera/system/cameradata/camera-feature.xml`, `docs/` 사본 3개(progress.log, progress.md, versions.md). 태그 `v1.0.2`
+- push: `mine` d1xks(`256362c..d4412c4`), v1.0.2. `git ls-remote`로 원격 d1xks = v1.0.2 = d4412c4 확인
+- 저장소 `README.md`(01:21 기능 상태 절)는 #3을 Not working으로 적고 있어 갱신 결정 전까지 커밋 제외, 작업 트리 수정 상태 유지
+- 저장소 `docs/` 사본에는 09:38 git·이슈 기록과 이 절이 없음(커밋 뒤에 기록)
+- Issue #3: 해결 댓글(`issuecomment-7605536026`) 후 닫음(completed)
+
+## 2026-12-11 09:46 Issue #4 원인 확인: 앱의 슈퍼 슬로우 녹화 fps 240 요청 (사용자 지시)
+- 범위: 커널 소스, 09:32 수집 로그, 순정·One UI 9 카메라 앱 smali 대조. 파일 수정, 빌드, 기기 조작, GitHub 이슈 수정 없음
+
+### 재현 기록 (v1.0.2)
+- `backup/logs-14/logcat-all-0932.txt` 09:32:28에 같은 실패 재현(v1.0.2에서도 발생)
+  - 앱 세션 키: `recordingMaxFps : 240`, `recordingMinFps : 240`, `ssmShotMode : 2`
+  - HAL: `RECORDING_MAX_FPS(240)`, `ANDROID_CONTROL_AE_TARGET_FPS_RANGE(240-240)`, `BnsSize 1280x720`, `Set framerate (denominator=240)`, `extendedmode=3`
+  - 직후 FLITE `VIDIOC_S_FMT` EINVAL → `3AA setupPipe fail` → 09:32:47 ASSERT, 프로바이더 SIGABRT
+- FLITE `bytesperline(0) < width(32), height(64)` 경고는 일반 사진 세션(09:29:57)에도 매번 출력되는 정상 동작. 32x64는 원인 아님
+
+### 커널 경로 (`kernel/9820_kernel`, 9820은 `fimc-is-device-sensor_v2.c` 사용)
+- `VIDIOC_S_FMT` → `fimc_is_video_set_format_mplane` → `fimc_is_sensor_s_format`
+- `fimc_is_sensor_s_format`은 HAL이 준 센서 크기(`sensor_width/height`, 1280x720), s_parm의 fps(240), `ex_mode`(3)로 `fimc_is_sensor_g_mode` 호출
+- `fimc_is_sensor_g_mode`: 크기와 `ex_mode`가 같고 `표 fps - 요청 fps >= 0`인 항목만 선택. 없으면 `sensor mode(...) is not found` → `-EINVAL`
+- 2L4 표(`fimc-is-device-module-2l4.c`) SSM 모드 14~17은 모두 60fps. 1280x720 `EX_DUALFPS_960`은 모드 16 하나
+- 240fps 요청은 `60 - 240 < 0`이라 선택 불가 → EINVAL. 순정 커널도 같은 표(01:31 절, 바이트 단위 일치)라 순정 커널에서도 같은 결과
+
+### 앱 비교
+- 순정 One UI 4.1 앱(`stock/system.raw` `/system/priv-app/SamsungCamera`): `SuperSlowMotionPresenter` 연결 준비에서 `setVideoFpsRange(0x3c, 0x3c)` → 60-60 요청
+- One UI 9 앱(`se/d.smali` `onConnectMakerPrepared`): HAL 능력 `AVAILABLE_HAL_FRC_FPS` 최대값이 있으면 사용, 없으면 xml 키 `SUPER_SLOW_MOTION_RECORDING_FPS` 사용
+  - 순정 HAL은 `availableHalFrcFps`를 광고하지 않음(`media.camera.txt` 카메라 0 정적 메타데이터)
+  - `SUPER_SLOW_MOTION_RECORDING_FPS` 기본값은 `SLOW_MOTION_RECORDING_FPS` 값(기본 `0xf0` = 240, `c5/f.smali`). 순정·패치 xml 모두 이 키 없음 → 240
+- 같은 값의 다른 사용처
+  - `onStartPreviewPrepared`: 반복 요청의 fps 범위 키(`MakerPublicKey.i`)
+  - `updateVideoSavingTime`: 저장 시간 표시 계산(`fps / 30 × 촬영 프레임 수 × FRC 배수 + 2000ms`). 촬영 동작과 무관
+
+### 결론
+- 원인: One UI 9 앱이 슈퍼 슬로우 세션을 240fps로 요청. 순정 앱은 60fps를 요청했고, 커널 SSM 모드 표도 60fps만 정의
+- 커널 원인 가설(01:14, 01:31 절) 철회. 커널·HAL·dtbo 변경 불필요
+- 프로바이더 ASSERT와 앱 `unknown device 20` 크래시는 파이프 초기화 실패 뒤의 2차 증상
+
+### 수정 후보 (미적용, 사용자 결정 대기)
+- `target/d1xks/patches/camera/system/cameradata/camera-feature.xml`에 `<local name="SUPER_SLOW_MOTION_RECORDING_FPS" value="60"/>` 추가. 값 60은 순정 앱 요청 값
+- 순정 xml과의 나머지 슈퍼 슬로우 차이: `SHOOTING_MODE_SUPER_SLOW_MOTION`의 `info="5"`, `SUPER_SLOW_MOTION_MAX_FRC_TIME=800`. 함께 순정 값으로 맞출지 결정 필요
+- 확인하지 못한 부분: 60fps로 바꾼 뒤 HAL의 SSM 녹화(960fps 버스트) 단계까지 정상인지는 실기기 재현으로만 확인 가능
+
+## 2026-12-11 09:49 Issue #4 camera-feature.xml 수정 (사용자 지시)
+- `target/d1xks/patches/camera/system/cameradata/camera-feature.xml` "Super Slow Motion features"에 `<local name="SUPER_SLOW_MOTION_RECORDING_FPS" value="60"/>` 추가. md5 `79146bfb...`
+- 근거: 09:46 절(순정 앱 요청 값 60, 커널 2L4 SSM 모드 60fps)
+- `info="5"`, `SUPER_SLOW_MOTION_MAX_FRC_TIME=800`은 실패 근거가 없어 미반영. 실기기에서 FRC·저장 단계 문제가 나오면 반영
+- 빌드는 사용자가 추후 별도 실행. 커밋 없음
+
+## 2026-12-11 09:49 카메라 촬영음 켜기/끄기 패치 (사용자 지시)
+- 요청: 카메라 앱의 촬영음을 켜고 끌 수 있게
+- 범위: smali 패치 추가와 적용·어셈블 검증. 빌드, 기기 조작, 커밋 없음
+
+### 현재 동작 (기기 읽기 전용 확인, 14차 v1.0.2)
+- 한국 CSC(KOO, KTC, SKC, LUC) `customer.xml`의 `<Multimedia><Camera><ShutterSound>on</ShutterSound>`
+- CSC.apk(`tgmanager/tg/a.smali` `updateCameraShutterSound`)가 CSC 적용 시점에 이 값을 `Settings.System` `csc_pref_camera_forced_shuttersound_key`에 기록(`on` = 1, `off` = 0). 기기 값 1
+- 오디오 프레임워크 강제는 없음: `dumpsys audio`의 `mCameraSoundForced=false`, `audio.camerasound.force` 속성 없음
+- 카메라 앱(`SamsungCamera`, `y7/j.smali` `onResume`)
+  - 소유자 사용자(user 0): `csc_pref_camera_forced_shuttersound_key == 1`이면 강제 촬영음 플래그 `o = true`
+  - 다른 사용자(보안 폴더 등): `IS_COUNTRY_JAPAN` 또는 `IS_COUNTRY_KOREA`면 `o = true`
+  - 네트워크 국가가 kr, jp, 빈 값이 아니면 강제 해제(해외 로밍 예외)
+- 재생 여부(`h()`): `o`가 true면 항상 재생. 아니면 `g()`(촬영음 스위치 켜짐, 통화 중 아님) 그리고 `STREAM_SYSTEM` 음소거 아님
+- 촬영음 스위치 표시 조건(`c5/f.smali` `SUPPORT_SHUTTER_SOUND_MENU`): 국가 코드 US, USA, CHINA일 때만. 한국에서는 설정 화면(`sc/q1.smali`), 설정 목록(`sb/h.smali`), 설정 검색(`CustomIndexablesSearchProvider`)에서 제외
+
+### 패치
+- 파일: `target/d1xks/patches/camera/smali/system/priv-app/SamsungCamera/SamsungCamera.apk/0001-Shutter-sound-menu-without-forced-sound.patch`
+  - `smali_classes2/c5/f.smali`: `SUPPORT_SHUTTER_SOUND_MENU` 값 계산의 `T1()`(US 판정) 호출을 `const/4 v4, 0x1`로 교체 → 모든 국가에서 스위치 표시
+  - `smali_classes2/y7/j.smali` `onResume`: `iput-boolean v1, p0, Ly7/j;->o:Z` 앞에 `const/4 v1, 0x0` → 강제 촬영음 플래그 항상 false
+- 결과 동작: 카메라 설정 > 촬영음 스위치로 켜고 끔. 켠 상태에서도 무음/진동 모드(`STREAM_SYSTEM` 음소거)면 재생하지 않음(US 순정과 같은 동작)
+- CSC `customer.xml`과 기기 설정값(`csc_pref_camera_forced_shuttersound_key=1`)은 변경하지 않음. 앱이 그 값을 무시하므로 data 초기화 불필요
+- 적용 경로: 이 모듈(`target/d1xks/patches/camera`)의 `smali/` 폴더는 `scripts/internal/apply_modules.sh`의 `APPLY_SMALI_PATCHES`가 적용하고 `scripts/apktool.sh`가 `s10-app-overrides/SamsungCamera.apk/classes.jar`로 생성. 플랫폼 패치 0001, 0002(Node.smali, FilterDetailBigSliderView.smali)와 파일이 겹치지 않음
+
+### 검증 (scratchpad 사본)
+- 14차 `out/target/d1xks/apktool/.../SamsungCamera.apk/smali_classes2` 사본에 빌드와 같은 `git apply --directory ... --unsafe-paths`: 두 파일 모두 적용 성공
+- `smali assemble --api 34`로 `smali_classes2` 어셈블 성공(classes2.dex 10,188,784 B, 8초)
+- 실기기 동작은 빌드 후 확인 필요
+
+## 2026-12-11 10:13 make_rom 15차 결과 (촬영음 패치, Issue #4 xml 반영, 사용자 지시 10:02)
+- 실행: 10:02:08 시작, 10:11:50 완료(9분 41초). `source buildenv.sh d1xks; DEBUG=false bash scripts/make_rom.sh -f`(릴리스). 콘솔 `oneui-9/make_rom-d1xks-15.console`
+- 결과: `out/OneROM_Delta_9.0.1.1_20261211-1_d1xks-sign.zip` 5,152,049,538 B, `unzip -t` 오류 없음, SHA-256 `22e939520dc6b270e3affa796965b3f9f134eb48dbce674e3d089b41f640d991`
+- 포함 변경
+  - 촬영음 smali 패치(09:49 절): 콘솔에 `Applying "Shutter sound menu without forced sound"` 출력. work_dir `system/framework/s10-app-overrides/SamsungCamera.apk/classes.jar`의 classes2.dex baksmali 결과에서 `c5/f.smali` `const/4 v4, 0x1`, `y7/j.smali` 강제 플래그 저장 앞 `const/4 v1, 0x0` 확인. `apk.sha256`이 설치 apk(`SM-S721B_EUX` 원본) SHA-256 `03a054dc...797e`와 일치
+  - Issue #4(09:49 다른 절): work_dir `camera-feature.xml` md5 `79146bfb...`, `SUPER_SLOW_MOTION_RECORDING_FPS` 1줄
+- 버전: 기능 추가(촬영음 스위치)가 있어 규칙상 `v1.1.0` 후보. 커밋·태그는 사용자 결정 대기
+
+## 2026-12-11 10:49 15차 설치와 첫 부팅 확인 (사용자 지시 10:33)
+- 설치: `adb.exe reboot recovery`(10:33:20) 후 기기가 TWRP에서 sideload 상태로 연결(10:34:45). sideload 10:34:49~10:46:02(adb exit 0), `/tmp/recovery.log` Updater RC=0, 설치 671초. data 유지
+- 첫 부팅: `adb.exe reboot`(10:47:42), 10:49:09 `sys.boot_completed=1`. 표시 버전 20261211, CSC KOO, crash 버퍼 비어 있음
+- 파일 확인: `/system/cameradata/camera-feature.xml` md5 `79146bfb...`(Issue #4 수정본), `/system/framework/s10-app-overrides/SamsungCamera.apk/classes.jar` SHA-256 `5a2ee81f...`(work_dir와 일치), `apk.sha256` = 설치 apk SHA-256 `03a054dc...`
+
+## 2026-12-11 11:10 카메라 촬영음 패치 실기기 확인 (사용자 보고)
+- 사용자 보고: 촬영음 정상 패치(카메라 설정의 촬영음 스위치로 켜고 끔)
+- logcat(11:09, 읽기 전용 수집)
+  - `AudioUtil: isForceShutterSoundRequired owner is true : 1` → 기기 설정값 `csc_pref_camera_forced_shuttersound_key`는 1 그대로
+  - `CameraAudioManager: checkForcedShutterSound : result = false` → 패치로 강제 플래그 해제
+  - `isPlaySoundAvailable : Sound option is turned off.` → 스위치 끔 상태에서 재생 안 함
+- 같은 crash 버퍼에 11:03:41 faceservice SIGSEGV(`androidx.work-3`) 1건. 14차부터 있던 남은 일 11번 항목과 같은 프로세스, 이번 변경과 무관
+- 결론: 촬영음 기능 완료. 버전 분류는 기능 추가(`v1.1.0` 후보), 커밋·태그는 사용자 결정 대기
+
+## 남은 일 (2026-12-11 11:10 기준)
 1. 사용자 실기기 확인: 보안 폴더 생성(초기화로 삭제됨), 계정 재로그인
 2. data 유지 설치 시 서명 기록 문제 재발 방지: 빌드마다 fingerprint를 바꾸는 방식 검토 여부 사용자 결정
 3. TWRP `twrp sideload`(OpenRecoveryScript) 현상: 14차에서 화면 직접 시작 방식으로 정상 설치 확인(09:13 절). README 설치 절차 반영 여부 결정
 4. top-app `schedtune.boost` 0 원인 확인
 5. (해결) 4K 60fps REQUEST ERROR 0회(09:21 절)
 6. SensorService ENOSYS 등록 중단의 대상 API와 앱 영향 확인
-7. (해결) 카메라 Issue #3(09:32 절). GitHub 이슈 닫기와 14차 커밋·태그(v1.0.2) 여부 사용자 결정
-8. 카메라 Issue #4: 재현 시점 커널 로그 수집, 앱 쪽 후보(`SUPER_SLOW_MOTION_RECORDING_FPS`, `info="5"`, `SUPER_SLOW_MOTION_MAX_FRC_TIME`) 검토
+7. (해결) 카메라 Issue #3, v1.0.2 커밋·push, 이슈 닫음(09:38 절)
+8. 카메라 Issue #4: xml 수정 완료(09:49 절), 15차 빌드에 포함(10:13 절). 실기기 슈퍼 슬로우 촬영·저장 확인, 이슈 댓글 여부 결정
 9. snap-service 크래시 Issue #5: libImageTagger 순정 파일 유지 여부 결정, 갤러리 인식 기능 영향 확인
-10. README 갱신 여부 결정: 상태 줄, 준비물 zip 이름·SHA-256(v1.0.1), 1장의 보안 폴더 문구(실기기에서 동작 확인)
+10. README 갱신 여부 결정: 상태 줄, 준비물 zip 이름·SHA-256(v1.0.2 = 14차 zip), 1장의 보안 폴더 문구, 기능 상태 절의 #3 항목(해결됨). 저장소 README.md는 미커밋 수정 상태
 11. faceservice 크래시(libImageCropper ICE 모델) 원인 확인, 이슈 등록 여부 결정
+12. (해결) 카메라 촬영음 패치: 15차 실기기 확인 완료(11:10 절). 15차 버전(기능 추가 → v1.1.0 후보) 커밋·태그 여부 결정

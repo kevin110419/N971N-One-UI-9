@@ -353,3 +353,24 @@
 2026-12-11 09:32  [결정] 사용자: 거리 기준 폴백은 다른 갤럭시 순정과 같은 동작, 추가 패치 불필요. 카메라 패치 완료, Issue #3 해결
 2026-12-11 09:38  [결정] 사용자: Issue #3 닫기, 14차를 v1.0.2로 커밋·태그·push 허락 (수신 시각 기록 없음, 문서 수정 09:38 기준)
 2026-12-11 09:38  [문서] oneui-9-versions.md에 v1.0.2(14차) 행과 태그 설명 추가. 저장소 README.md 기능 상태 절은 갱신 결정 전이라 커밋 제외
+2026-12-11 09:38  [git] 커밋 d4412c4 "d1xks: v1.0.2 (build 14), camera-feature.xml fixes (#3)" (4개 파일: camera-feature.xml, docs 사본 3개), 태그 v1.0.2, mine에 d1xks·v1.0.2 push. ls-remote로 d1xks = v1.0.2 = d4412c4 확인. README.md 미포함
+2026-12-11 09:38  [이슈] Issue #3 해결 댓글(issuecomment-7605536026) 후 닫음(completed, 00:38:48Z)
+2026-12-11 09:46  [조사] Issue #4 원인 조사(사용자 지시): 커널 fimc-is2 s_format 경로, 2L4 모드 표, 09:32 로그의 슈퍼 슬로우 세션, 순정·One UI 9 카메라 앱 디컴파일 비교. 파일 수정·빌드·기기 조작·이슈 수정 없음
+2026-12-11 09:49  [수정] Issue #4: camera-feature.xml에 SUPER_SLOW_MOTION_RECORDING_FPS=60 추가(사용자 지시). 빌드는 사용자가 추후 별도 실행
+2026-12-11 09:49  [지시] 사용자: 카메라 앱 촬영음 켜기/끄기 기능 요청
+2026-12-11 09:49  [조사] 기기 읽기 전용 확인(getprop, settings list, dumpsys audio): csc_pref_camera_forced_shuttersound_key=1, mCameraSoundForced=false. KOO customer.xml ShutterSound=on, CSC.apk 기록 로직, 카메라 앱 강제·메뉴 조건(smali)
+2026-12-11 09:49  [수정] target/d1xks/patches/camera/smali/system/priv-app/SamsungCamera/SamsungCamera.apk/0001-Shutter-sound-menu-without-forced-sound.patch 추가(c5/f.smali 메뉴 항상 표시, y7/j.smali 강제 플래그 false). 빌드·커밋 없음
+2026-12-11 09:49  [확인] 14차 apktool smali_classes2 사본에 git apply 성공, smali assemble --api 34 성공(8초)
+2026-12-11 10:02  [지시] 사용자: 15차 빌드 시작 지시
+2026-12-11 10:02  [빌드] make_rom 15차 시작 (10:02:08, 릴리스 -f, 촬영음 smali 패치 md5 26740fa9..., Issue #4 camera-feature.xml md5 79146bfb..., 콘솔 oneui-9/make_rom-d1xks-15.console)
+2026-12-11 10:11  [빌드] make_rom 15차 성공 (9분 41초, 10:02:08~10:11:50, 릴리스), out/OneROM_Delta_9.0.1.1_20261211-1_d1xks-sign.zip 5,152,049,538 B
+2026-12-11 10:13  [확인] 15차 결과물: zip 무결성 통과, SHA-256 22e93952...d991, camera-feature.xml md5 79146bfb...(Issue #4 수정본 일치), s10-app-overrides SamsungCamera classes.jar에 촬영음 패치 2곳 확인, apk.sha256 = 설치 apk SHA-256
+2026-12-11 10:33  [지시] 사용자: 15차 zip 기기 설치 지시
+2026-12-11 10:33  [설치] adb.exe reboot recovery (10:33:20, 15차 설치, 기기 14차 실행 중, 배터리 99%, data 유지, CSC KOO), 10:34:45 adb devices 상태 sideload
+2026-12-11 10:34  [설치] 15차 zip sideload 시작 (10:34:49, 기기가 TWRP에서 sideload 상태로 연결됨)
+2026-12-11 10:46  [설치] 15차 zip sideload 완료 (adb exit 0, 10:34:49~10:46:02), 10:47:38 TWRP 재연결, Updater RC=0, 설치 671초, cache 포맷
+2026-12-11 10:47  [설치] adb.exe reboot (10:47:42, 15차 첫 부팅, data 유지)
+2026-12-11 10:49  [설치] 15차 첫 부팅 완료 (10:49:09 sys.boot_completed=1), 표시 버전 20261211, KOO, camera-feature.xml md5 79146bfb..., s10-app-overrides SamsungCamera classes.jar SHA-256 5a2ee81f...(work_dir와 일치), apk.sha256 = 설치 apk, crash 버퍼 비어 있음
+2026-12-11 11:10  [확인] 사용자 보고: 촬영음 패치 정상. logcat: forced key 1 그대로, checkForcedShutterSound result=false, 스위치 끔 시 재생 안 함. crash 버퍼에 faceservice SIGSEGV 1건(11:03:41, 기존 항목)
+2026-12-11 11:14  [결정] 사용자: 15차를 v1.1.0으로 커밋·태그·push 허락
+2026-12-11 11:14  [문서] oneui-9-versions.md에 v1.1.0(15차) 행과 태그 설명 추가. 저장소 README.md는 계속 커밋 제외

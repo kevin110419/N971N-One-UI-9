@@ -1,0 +1,36 @@
+From: kevin110419 <307379315+kevin110419@users.noreply.github.com>
+Date: Fri, 11 Dec 2026 09:50:00 +0900
+Subject: [PATCH] Shutter sound menu without forced sound
+
+Show the camera "Shutter sound" switch in every region (stock shows it
+only for US and China) and ignore the Korean/Japanese forced shutter
+sound (csc_pref_camera_forced_shuttersound_key, IS_COUNTRY_KOREA/JAPAN),
+so the switch and the system mute state decide whether the sound plays.
+
+---
+diff --git a/smali_classes2/c5/f.smali b/smali_classes2/c5/f.smali
+--- a/smali_classes2/c5/f.smali
++++ b/smali_classes2/c5/f.smali
+@@ -7885,9 +7885,7 @@
+ 
+     sget-object v2, Lc5/d;->SUPPORT_SHUTTER_SOUND_MENU:Lc5/d;
+ 
+-    invoke-virtual {v0}, Lc5/f;->T1()Z
+-
+-    move-result v4
++    const/4 v4, 0x1
+ 
+     if-nez v4, :cond_30
+ 
+diff --git a/smali_classes2/y7/j.smali b/smali_classes2/y7/j.smali
+--- a/smali_classes2/y7/j.smali
++++ b/smali_classes2/y7/j.smali
+@@ -1931,6 +1931,8 @@
+     goto :goto_0
+ 
+     :goto_1
++    const/4 v1, 0x0
++
+     iput-boolean v1, p0, Ly7/j;->o:Z
+ 
+     invoke-interface {p1}, Lj9/s;->getApplicationContext()Landroid/content/Context;

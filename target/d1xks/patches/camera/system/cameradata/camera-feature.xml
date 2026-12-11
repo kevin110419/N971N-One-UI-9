@@ -144,6 +144,7 @@
 
     <!-- Super Slow Motion features -->
     <local name="SUPPORT_SUPER_SLOW_MOTION_AUTO_DETECT_PREPARE" value="true"/>
+    <local name="SUPER_SLOW_MOTION_RECORDING_FPS" value="60"/>
 
     <local name="SUPPORT_RECORDING_MULTI_MIC_ZOOM_FOCUS" value="true"/>
 
