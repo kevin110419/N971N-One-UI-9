@@ -109,7 +109,9 @@ OneROM은 `platform/exynos9820/patches/extremekrnl` 모듈을 꺼 두고(`disabl
 git clone --branch onekernel-ksun-legacy --recurse-submodules \
     https://github.com/aaronthetechie1/9820_kernel ~/d1xks/kernel/9820_kernel
 cd ~/d1xks/kernel/9820_kernel
-git -C KernelSU-Next describe --tags          # v3.4.0-legacy 확인 (ksuver 계산에 git 이력 필요: 얕은 클론 금지)
+git -C KernelSU-Next fetch origin legacy
+git -C KernelSU-Next checkout --detach 465490a26667   # legacy UAPI 5 마지막 커밋, ksuver 33314 (git 이력 필요: 얕은 클론 금지)
+git apply ~/d1xks/oneui-9/OneROM/target/d1xks/kernel/d1xks-ksu-newfstat-hook.patch   # Issue #7: newfstat 수동 훅
 EXTRA_CONFIGS=onerom.config ./build.sh -m d1xks -k y -g 754
 # 결과: build/out/d1xks/{boot.img,dtb.img,dtbo.img}
 ```
@@ -126,7 +128,7 @@ EXTRA_CONFIGS=onerom.config ./build.sh -m d1xks -k y -g 754
 #### 확인할 것
 - `strings boot.img | grep 'Linux version'`에 `4.14.356`, `OneKernel-9.0` 표기
 - `strings boot.img | grep KernelSU`로 KernelSU 포함 확인
-- 기기에서 KernelSU-Next 매니저가 커널을 인식하는지(버전 33294), `su` 권한 부여 동작
+- 기기에서 KernelSU-Next 매니저(v3.4.2)가 커널을 인식하는지(버전 33314, UAPI 5), `su` 권한 부여 동작
 - GPL: 커널 소스 저장소와 커밋을 `README.md`에 남겨 배포 시 소스 제공 조건 충족
 
 ### 펌웨어
@@ -261,7 +263,7 @@ OneROM_Delta_9.0.x_..._d1xks-sign.zip
 ├── product.new.dat.br
 ├── vendor.new.dat.br          # Note10 순정 vendor + 9820 플랫폼 패치
 ├── odm.new.dat.br
-├── boot.img                   # OneKernel 9.0 (4.14.356) + KernelSU-Next v3.4.0-legacy
+├── boot.img                   # OneKernel 9.0 (4.14.356) + KernelSU-Next legacy 465490a (33314)
 ├── dtb.img
 └── dtbo.img
 ```
@@ -281,7 +283,7 @@ OneROM_Delta_9.0.x_..._d1xks-sign.zip
 | EFS 백업 (`efs`, `sec_efs`) | IMEI, 보정값 복구 | TWRP로 직접 백업 |
 | OneROM `seventeen` | 기반 빌드 시스템 | `github.com/DaDevMikey/OneROM` |
 | 커널 소스 (KernelSU-Next 포함) | `target/d1xks/kernel/` 이미지 빌드 | `github.com/aaronthetechie1/9820_kernel` `onekernel-ksun-legacy` (서브모듈 포함 전체 클론) |
-| KernelSU-Next 매니저 앱 | 설치 후 루트 관리 | KernelSU-Next GitHub 릴리스 (커널의 v3.4.0-legacy와 호환되는 버전) |
+| KernelSU-Next 매니저 앱 | 설치 후 루트 관리 | KernelSU-Next GitHub 릴리스 v3.4.2 (커널과 UAPI 5로 일치해야 함) |
 | EternityROM `fifteen` | `target/d1xks`, `platform/exynos9825` 참고 | `github.com/Ocin4ever/EternityROM` |
 | OneROM `seventeenqpr2` (후속) | One UI 9.5 확장 | 같은 저장소 |
 

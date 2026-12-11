@@ -630,7 +630,83 @@
   - `init.svc.slsi-iva-1-0` running, `flags_health_check` 반복 없음, Widevine 서비스 등록
   - `dumpsys gfxinfo` `Pipeline=Skia (OpenGL)`, 알림창 측정(12:31 기준 끊김 24~26%)과 비교
 
-## 남은 일 (2026-12-10 00:57 기준)
+## 2026-12-12 01:09 커널 빌드: Issue #7 수정 + KernelSU-Next 33314, target 이미지 교체
+- 빌드: `EXTRA_CONFIGS=onerom.config ./build.sh -m d1xks -k y` (사용자 지시), 01:04:31~01:08:43, exit 0. 로그 `kernel/build-d1xks-issue7.log`
+  - `-- KernelSU-Next version: 33314`. 경고 2건: defconfig `ONEUI7_WORKAROUND` 재지정, 호스트 도구 `modpost.c` 형 변환(이전 빌드와 같은 종류)
+  - Kbuild 메시지에 preinit 관련 출력 없음(465490a2에는 preinit 코드 없음)
+- 확인
+  - `out/vmlinux` 역어셈블: `sys_newfstat`의 `cp_new_stat` 뒤 경로에서 `ksu_common_newfstat_ret` 호출. LTO로 `ksu_handle_newfstat_ret`이 인라인됨
+  - `boot.img` 문자열: `KernelSU: welcome to KernelSU version 33314`, `Linux version 4.14.356-openela-rc1-OneKernel-9.0+ ... Sat Dec 12 01:06:37 KST 2026`
+  - `dtb.img` sha256 `71efbafb...`가 이전 빌드와 같음 → 전기적 특성 값 변화 없음. `dtbo.img`는 순정 그대로 두고 교체하지 않음
+- 반영
+  - 백업: `oneui-9/backup/kernel-ksu33294-20261212/` (이전 `boot.img` sha256 `4305dd57...`, `SHA256SUMS`, `README.md`)
+  - `target/d1xks/kernel/boot.img` 교체 (sha256 `e2ce4133ac42312e6d842bec9ce9f92f27747daaece06cce91dec2b0923a78a6`), `SHA256SUMS` 갱신
+  - `target/d1xks/kernel/d1xks-ksu-newfstat-hook.patch` 추가 (`fs/stat.c` 차이, 25줄)
+  - `target/d1xks/kernel/README.md`, `oneui-9-port.md` 빌드 절차와 버전 표기 갱신
+- 커널 저장소 상태: `KernelSU-Next` 서브모듈 커밋 변경과 `fs/stat.c` 수정 모두 미커밋
+- 실기기 부팅 미확인. 롬 빌드 안 함, 커밋 없음
+
+## 2026-12-12 01:20 Issue #7 실기기 확인: ksud 부팅 단계 동작, system 마운트는 메타모듈 필요
+- 1차 부팅(boot.img 33314 플래시, 관리자 v3.4.0 그대로, 01:15 확인)
+  - dmesg: `sys_newfstat: stat init.rc`, `adding ksu_rc_len: 144656 -> 145011`, `read_iter_proxy: append 355`, `append done`
+  - init: `processing action (post-fs-data) from (/system/etc/init/hw/init.rc:2983)` → `exec 10 (/data/adb/ksud post-fs-data)` `u:r:ksu:s0`로 실행. init.rc 덧붙이기 수정 확인
+  - logcat: 세 단계 모두 `UAPI version mismatch: kernel=5, ksud=4 ... skip`. 관리자 versionCode 33294, `/data/adb/ksud` 3.4.0(uapi 4)
+- 2차 부팅(사용자가 관리자 v3.4.2 설치 후 재부팅, 01:19 확인)
+  - `ksud 3.4.2 (uapi: 5)`, 관리자 versionCode 33355
+  - post-fs-data(0.77초), services, boot-completed 모두 실행(`on_services triggered!`, `on_boot_completed triggered!`)
+  - 모듈 8개 `modules_update` → `modules` 이동, `update` 표시 해제. 모듈 `post-fs-data.sh`, `service.sh` 실행, 모듈 `sepolicy.rule` 적용, zygisk(zn-daemon64) 모듈 3개 로드(playintegrityfix, zygisk-detach, zygisk-sui)
+  - 경고: 모듈 sepolicy 일부만 적용(zygisksu 10/12, teesim 3/13, zygisk-sui 1/6). 관리자 앱의 SUSFS 조회 오류(`SUSFS operation not supported`)는 커널에 SUSFS가 없어 생기는 정상 응답
+  - `siop_model` md5 `923ad373` 그대로, `/proc/1/mountinfo`에 모듈 마운트 없음
+- system 파일 미적용 원인: KernelSU-Next 3.x ksud는 모듈 system 파일을 직접 마운트하지 않음
+  - `init_event.rs` `on_post_fs_data()`: 모듈 스크립트 실행 뒤 `metamodule::exec_mount_script()` → `/data/adb/metamodule/metamount.sh`가 없으면 마운트 단계 없음
+  - 공식 문서(`website/docs/guide/metamodule.md`): "Without a metamodule installed, modules will NOT be mounted"
+  - 기기에 `/data/adb/metamodule` 없음. 롬·커널 문제 아님
+  - 커널 `CONFIG_OVERLAY_FS=y`, `/proc/filesystems`에 `overlay` 있음 → overlayfs 방식 메타모듈 사용 가능
+  - 관리자 앱 공식 목록(`KernelSU-Next-Modules-Repo/meta_modules.json`): meta-overlayfs(KernelSU Developers, 공식 참조 구현), Meta Magic Mount, Meta Magic Mount RS, Hybrid Mount, Mountify, ZeroMount, NoMount
+- 자료: `/tmp/claude-1000/s/040742264702/scratchpad/boot-ksu33314/`(1차), `boot-ksu33314-2/`(2차) dmesg·logcat
+
+## 2026-12-12 01:25 meta-overlayfs 설치 후 확인: 기존 모듈의 system 파일이 이미지에 없음
+- 사용자: meta-overlayfs v1.3.1(KernelSU Developers, `Meta_OverlayFS_v1.3.1.zip`) 설치 후 재부팅
+- 동작한 것: `/data/adb/metamodule` → `/data/adb/modules/meta-overlayfs`, ksud가 `metamount.sh` 실행(`Metamodule mount script executed successfully`), `post-mount.sh` 실행, `modules.img`(2 GiB ext4) loop 마운트
+- 결과: `siop_model` md5 `923ad373` 그대로, init 마운트 공간(`/proc/1/mountinfo`)에 overlay 마운트 없음
+- 원인: meta-overlayfs는 이중 폴더 구조. 모듈 메타데이터는 `/data/adb/modules/<id>`, 마운트할 내용(`system/` 등)은 `modules.img`의 `mnt/<id>/`
+  - 내용 복사는 모듈 설치 때 `metainstall.sh`의 `post_install_to_image()`(`cp -af "$MODPATH/$partition" "$MNT_DIR/$MODID/"`)에서만 일어남
+  - 메타모듈보다 먼저 설치된 모듈은 이미지에 내용이 없음. `mnt/`에는 `lost+found`만 있음
+  - `system/`이 있는 모듈은 `adguardcert`, `d1xks_siop_test` 2개. 나머지(zygisk, 스크립트 모듈)는 마운트할 파일이 없어 영향 없음
+- 조치: 두 모듈을 관리자 앱에서 다시 설치(사용자). 기기에 `d1xks_siop_test.zip`(md5 `55516de5`, 원본과 같음), `adguardcert-v2.3.zip` 있음
+
+## 2026-12-12 01:29 Issue #7 해결 확인: 모듈 system 파일 overlay 적용
+- 사용자: `adguardcert`, `d1xks_siop_test` 재설치 후 재부팅
+- `modules.img`의 `mnt/`에 `adguardcert/system`, `d1xks_siop_test/system` 생성(01:26, 재설치 때 `metainstall.sh`가 복사)
+- `/proc/1/mountinfo`: `/system`에 `overlay KSU ro,lowerdir=.../mnt/adguardcert/system:.../mnt/d1xks_siop_test/system:/system`. `/apex/com.android.tethering/javalib` 바인드에도 같은 overlay가 전파됨
+- `/system/etc/s10-sdhms/siop_model` md5 `ed8fdf69`(시험 모듈 파일과 같음), 크기 10,480 B, 레이블 `u:object_r:system_file:s0`
+- SDHMS가 새 정책을 읽었는지는 logcat에 직접 표시 없음. Issue #6 부하 재측정으로 확인
+- Issue #7 정리
+  - 커널: Android 17 init의 `fstat` 크기만큼 읽기에 맞춰 `fs/stat.c` newfstat 수동 훅 추가, KernelSU-Next legacy `465490a2`(33314, UAPI 5)
+  - 사용자 쪽 필요 조건: 관리자 v3.4.2(UAPI 5 일치), 메타모듈(meta-overlayfs) 설치, 메타모듈 설치 전에 깔린 `system/` 보유 모듈은 재설치
+- 자료: `/tmp/claude-1000/s/040742264702/scratchpad/boot-ksu33314-3/`(meta-overlayfs 첫 부팅), `boot-ksu33314-4/`(재설치 후)
+
+## 2026-12-12 01:32 Issue #7 커밋, push, 이슈 닫기 (사용자 지시)
+- 사용자 지시: 커밋, push, Issue #7 닫기. README는 갱신하지 않음. 롬 빌드는 다른 작업 이후로 보류
+- 커널 저장소 `kernel/9820_kernel` 로컬 브랜치 `d1xks-stock-electrical`: `c8986484` (`fs/stat.c` newfstat 훅, KernelSU-Next 서브모듈 `465490a2`)
+  - 원격 `origin`은 `aaronthetechie1/9820_kernel`(사용자 소유 아님) → push 안 함. 이전 커밋 `4114e6f6`과 같은 방식
+  - 작성자는 이전 커밋과 같은 `kevin110419`를 `git -c`로 지정(저장소 설정 변경 없음)
+- OneROM `d1xks`: `da4fa78` "d1xks: kernel with KernelSU-Next 33314, init.rc rc injection fix (#7)"
+  - 포함: `target/d1xks/kernel/` `boot.img`, `SHA256SUMS`, `README.md`(KernelSU 버전·UAPI, newfstat 훅, 커널 커밋 `c898648`), `d1xks-ksu-newfstat-hook.patch`
+  - `git hash-object --no-filters`와 인덱스 비교로 4개 파일 바이트 일치 확인(boot.img는 `binary` 속성)
+  - 제외(미커밋 유지): 저장소 `README.md`, `target/d1xks/dvfs/siop_model.xml`(Issue #6), `product_abilist/customize.sh`(sysfs_thermal 규칙). 저장소 `docs/` 사본 갱신 안 함(태그 때 갱신)
+  - 버전 번호와 태그 없음(빌드 없음)
+- push: `git push mine d1xks` `479f9ec..da4fa78`. GitHub 경고 `boot.img is 50.91 MB; larger than recommended maximum 50.00 MB`(거부 한도 100 MB 미만, 이전 boot.img도 53.3 MB)
+- Issue #7: `gh issue close 7 --reason completed`, 원인·수정·실기기 확인·사용 조건(관리자 v3.4.2, 메타모듈, 기존 모듈 재설치) 댓글. 01:32:57 닫힘
+
+## 2026-12-12 01:36 v1.2.2 지정 (사용자 결정)
+- 사용자: Issue #7 수정을 v1.2.2로 지정, 다시 커밋·push 지시
+- 롬 빌드 없이 커널만 빌드한 변경에 버전을 붙인 첫 사례. 버전 문서에 "롬 빌드 없음 (커널 빌드)", 시각은 커널 빌드 시작(2026-12-12 01:04)으로 기록
+- 분류: 수정(Z). KernelSU 모듈 기능이 동작하지 않던 문제 수정
+- 01:34 삭제한 커널 빌드 결과는 커널 저장소 `.gitignore`의 `/build/out/` 대상이라 커밋할 변경 없음
+- 커밋 대상: 저장소 `docs/` 사본 4개 갱신(`oneui-9-port.md`, `oneui-9-versions.md`, `oneui-9-progress.md`, `oneui-9-progress.log`). 저장소 `README.md`, `siop_model.xml`, `customize.sh`는 계속 제외
+
+## 남은 일 (2026-12-12 01:36 기준)
 1. 9차 설치 후 남은 확인: 빠른 설정 배터리 표시 위치, 통화 녹음 (부팅, KOO, SDHMS, wm size/density는 00:53 확인 완료)
    - 해상도 항목 제거(00:57)는 9차 zip에 없음. make_rom 10차 후 설치. 확인 항목: 디스플레이 메뉴에 화면 해상도 항목 없음
 2. 실기기 확인: 순정 dtbo와 새 커널 dtb의 오버레이 적용, 순정 HIDL health/thermal/power HAL이 One UI 9에서 동작하는지
@@ -1272,9 +1348,229 @@
   - 16차 `v1.2.0`(기능): 기기 정보 SM-S721N 변경. zip은 s10-runtime32 치환 누락본이라 사용하지 않음, 소스는 커밋하지 않음(태그 없음)
   - 17차 `v1.2.1`(수정): vendor prop 치환 호출 위치 수정(s10-runtime32 8곳 포함)
 - 커밋 대상: `target/d1xks/patches/product_abilist/customize.sh`, `redirect_vendor_props.py`(신규), `target/d1xks/sff.sh`, `unica/mods/csc/customize.sh`, `docs/` 사본 3개(progress.log, progress.md, versions.md). 네 소스 파일 수정 시각(11:31~11:53)이 17차 빌드 시작(12:35) 이전이라 17차 빌드 소스와 같음
-- 저장소 `README.md`는 계속 커밋 제외(11:26, 11:33 수정분 포함). 태그 `v1.2.1`과 push는 사용자 결정 대기
+- 저장소 `README.md`는 계속 커밋 제외(11:26, 11:33 수정분 포함)
+- 15:27 태그 `v1.2.1`, `mine`에 d1xks(`325df26..479f9ec`)와 v1.2.1 push(사용자 지시). `git ls-remote`로 원격 d1xks = v1.2.1 = 479f9ec 확인. 저장소 `docs/` 사본에는 15:25 커밋 기록 이후 내용 없음
 
-## 남은 일 (2026-12-11 15:25 기준)
+## 2026-12-11 15:32 17차 기기 내부 값 adb 확인, system_ext 누락 수정
+- 방법: Windows `adb.exe`로 읽기 전용 명령만 실행(getprop, 파일 읽기, logcat). 기기 조작 없음. 부팅 후 약 1시간 57분 시점
+- `adb devices -l`: `product:r12sksx model:SM_S721N device:r12s`
+
+### 정상 반영
+- 빌드 정보: `ro.build.fingerprint` = `samsung/r12sksx/r12s:17/CP2A.260605.016/S721NKSUFEZJB:user/release-keys`, description `r12sksx-user 17 CP2A.260605.016 S721NKSUFEZJB release-keys`, flavor `r12sksx-user`, ro.build.product `r12s`, PDA와 incremental `S721NKSUFEZJB`, display id `OneROM Delta 9.0.1.1 (d1xks) (S721NKSUFEZJB) 20261211`
+- `ro.product.model/name/device` = SM-S721N / r12sksx / r12s (Google Play 기기 이름 결정 값)
+- system, product: SM-S721N / r12sksx / essi, fingerprint `samsung/r12sksx/essi:17/...`
+- vendor, odm: SM-S721N / r12sksx / r12s, fingerprint `samsung/r12sksx/r12s:14/UP1A.231005.007/S721NKSUFEZJB:user/release-keys`
+- 우회용 `ro.d1xks.*` 9개가 순정 값(SM-N971N, d1xks, d1x, d1xks-user, `samsung/d1xks/d1x:12/SP1A.210812.016/N971NKSU2HXJ2:user/release-keys`)으로 로드됨. `plat_property_contexts`에 `ro.d1xks. u:object_r:build_prop:s0` 있음
+- floating_feature: BRAND_NAME `Galaxy S24 FE`, FCC_ID 항목 없음, ELECTRIC_RATED_VALUE 순정 값 유지
+- 의도적으로 유지한 값: `ro.factory.model=SM-N971N`, `ro.onerom.device=d1xks`, board/platform/hardware(exynos9825, universal9825), `ro.bootloader=N971NKSU2HWH5`, `gsm.version.baseband=N971NKOU2HWH3`
+- CSC: `ro.csc.sales_code=KOO`, `persist.sys.omc_etcpath=/prism/etc/carriers/single/KOO`. 검증 부팅 상태 green
+
+### 누락: system_ext
+- `ro.product.system_ext.model/name` = SM-S721B / r12sxxx, `ro.system_ext.build.fingerprint` = `samsung/r12sxxx/essi:17/CP2A.260605.016/S721BXXSFEZJ1:user/release-keys`, incremental `S721BXXSFEZJ1`
+- 원인: system_ext가 별도 파티션이 아니라 `system/system/system_ext/etc/build.prop`이고 customize.sh가 system, product, vendor, odm만 지정
+- 영향: `Build.MODEL`, `Build.DEVICE`, `Build.FINGERPRINT`는 `ro.product.model` 등 직접 지정한 값을 써서 Google Play 표시에는 영향 없음. `getprop`이나 파티션별 fingerprint를 읽는 앱에서 S721B 값이 보임
+- 수정: `target/d1xks/patches/product_abilist/customize.sh`에 `SET_PROP "system_ext"` 5줄 추가(model, name, device essi, fingerprint, incremental). 17차 work_dir의 system_ext build.prop 사본에 실행해 4개 값이 S721N 값으로 바뀌는 것 확인(device는 원래 essi). 빌드 안 함, 커밋 없음
+
+### 확인 못한 항목
+- vendor 바이너리의 치환 상태: shell 권한으로는 `/vendor/lib/*.so` 등 대부분 읽기 거부(Permission denied). 빌드 출력 work_dir 검사(12:44 절, 51곳 치환, 남은 원래 이름 0곳)로 대신함
+
+### crash 버퍼 (이번 변경과 무관으로 판단)
+- 13:42:27 `com.samsung.android.kmxservice`: `FabricEscrowVault` 초기화 중 `IFabricCryptoService` null(NullPointerException)
+- 14:49:46 `com.android.settings`: `SupervisionDashboardActivity` 시작 시 `NameNotFoundException: com.samsung.android.app.parentalcare`(설치되지 않은 패키지)
+
+## 2026-12-11 15:56 root 권한으로 기기 내부 재확인, vendor_dlkm 누락 수정
+- 사용자가 이번 확인에 한해 KernelSU-Next에서 Shell(`com.android.shell`) root 허용. `su -c id` = `uid=0(root) context=u:r:ksu:s0`. 읽기 명령만 실행(파일 읽기, md5sum, `/proc/<pid>/maps`, getprop, logcat)
+
+### vendor 치환 상태
+- 기기 `/vendor` 전체 1,860개 파일의 md5가 17차 `out/target/d1xks/work_dir/vendor`와 모두 일치(차이 0줄)
+- `ro.d1xks.`를 포함한 파일: 기기 39개, work_dir 39개, 목록 동일
+- 치환 제외 4개 파일(`bin/hw/wpa_supplicant`, `lib/libexynoscamera3.so`, `lib/s10-runtime32/libexynoscamera3.so`, `lib/libjpegencoder_sw.unifunc.so`)도 md5 일치
+- work_dir에서 원래 prop 이름이 남은 파일은 제외 4개뿐, `redirect_vendor_props.py --dry-run` 남은 치환 0곳 → 기기도 같은 상태
+- 실행 중인 프로세스가 치환된 라이브러리를 로드함(`/proc/<pid>/maps`)
+  - Widevine(`drm@1.3-service`): `s10-runtime32/libwvhidl.so`
+  - 카메라 provider: `s10-runtime32/libgraphicsenv.so`, `libsecril-client.so`, `unihal_main@2.1.so`
+  - gpsd: 실행 파일 자체와 `lib64/libsecril-client.so`
+  - 지문 HAL: `lib64/libbauthserver.so`
+  - rild: `lib64/libsec-ril.so`
+- 기기 `/vendor` 다중 패턴 grep은 15:35~15:55 동안 끝나지 않아 중단, md5 비교로 대체
+
+### system_ext (15:32 절)
+- root로 `/system/system_ext/etc/build.prop` 원문 확인: model SM-S721B, name r12sxxx, fingerprint와 incremental S721BXXSFEZJ1. 15:32 수정 대상과 같음
+
+### 추가 발견: vendor_dlkm
+- `ro.product.vendor_dlkm.model/name/device` = SM-N971N / d1xks / d1x, `ro.vendor_dlkm.build.fingerprint` = 순정 N971N 값, incremental N971NKSU2HXJ2
+- 위치: `vendor/vendor_dlkm/etc/build.prop`(별도 파티션 아님). customize.sh가 vendor, odm만 지정해서 누락
+- 17차 work_dir의 vendor, odm, system 바이너리 중 `ro.(product.)vendor_dlkm.`을 읽는 파일 없음 → S721N 값으로 바꿔도 동작 영향 없음
+- 수정: `target/d1xks/patches/product_abilist/customize.sh`의 vendor, odm 루프에 vendor_dlkm 추가. `SET_PROP "vendor_dlkm"`은 키가 이미 있으면 `vendor/vendor_dlkm/etc/build.prop`(`_GET_PROP_FILES_PATH`의 두 번째 경로)을 수정. 17차 사본에 실행해 model, name, device r12s, fingerprint(S721N vendor 값), incremental 변경 확인. 빌드 안 함, 커밋 없음
+
+### 바꿀 수 없거나 바꾸지 않는 값
+- `ril.product_code=SM-N971NZSAKOO`: RIL이 EFS `/efs/imei/prodcode.dat`에서 읽어 지정. Samsung 계정(PkiRepository), ATD 로그에 이 값이 보임. EFS는 기기 고유 영역이라 롬에서 바꾸지 않음
+- `ro.boot.em.model=SM-N971N`: 부트로더 커널 명령줄(`androidboot.em.model`)
+- `selinux.policy_version=SEPF_SM-N971N_12_0001`: init이 vendor SELinux 정책 버전에서 지정. 정책 로딩 값이라 유지
+- `ro.hardware=exynos9825`: Play 스토어 요청에 `hardware=exynos9825`로 포함되나 HAL 로딩 값이라 유지(11:35 절)
+
+### Google Play 요청 값
+- logcat `google_http_request`의 Play 스토어(Finsky) User-Agent: `device=r12s, hardware=exynos9825, product=r12sksx, platformVersionRelease=17, model=SM-S721N, buildId=CP2A.260605.016`(13:38~14:47 요청 전부)
+
+## 2026-12-11 22:28 CPU/GPU 온도 제한 임계값 정리 (사용자 질문)
+- 두 단계 구조: 커널 TMU(SoC 센서) 제한, 사용자 공간 SDHMS SIOP(LRP 등 추정 온도) 제한
+- 커널 DT `thermal-zones` 온도는 기본값. `exynos_tmu_parse_ect()`가 부팅 시 ECT 값으로 덮어씀. ECT는 bootloader(`sboot.bin`) 안에 있어 롬 설치로 바뀌지 않음
+- 순정 BL `N971NKSU2HXJ2` `sboot.bin` 0x4cc00(`PARA2005`) 해석 결과 (커널 `ect_parser.c` 구조 그대로 따른 파서)
+  - BIG, MID: IPA(power_allocator) 트립 20/60/83/95/100/105/110/115 °C → 60 °C 제어 시작, 83 °C 목표. BIG k_po/k_pu/k_i 120/120/20, i_max 1000, p_control_t 1000. MID 60/60/20, 700, 500
+  - G3D: 트립 20/65/88/95/100/105/110/115 °C → 65 °C 시작, 88 °C 목표. 60/60/10, 600, 1700
+  - BIG hotplug: 96 °C 이상에서 LITTLE만 남기고 MID, BIG 코어 끔, 91 °C 미만에서 복귀
+  - LITTLE(step_wise): 76 °C 1,846,000, 81 °C 1,456,000, 86 °C 1,300,000, 91 °C 1,157,000, 96 °C 이상 546,000
+  - ISP: 카메라 fps 상한 100 °C 15, 105 °C 이상 5
+- IPA 영역의 제어 시작과 목표 온도는 DT 트립 종류(`active, active, passive, ...`)와 `get_governor_trips()`로 결정
+- SIOP 순정 모델 AP 구성요소: LRP 38 °C 이상 CPU 1,378,000, GPU 377,000, 47 °C 이상 1,248,000, 260,000
+
+## 2026-12-11 22:48 SIOP 제한 실기기 측정 (사용자 지시 A안)
+- 조건: 부팅 후 21분(22:26 부팅 추정, `uptime` 기준), 22:36:30부터 USB 충전. 수집 22:47:53~22:48:15, 읽기 전용(logcat, dumpsys). thermal_zone sysfs는 shell 권한 거부, su 미사용
+- HyPer HAL 덤프(`dumpsys vendor.samsung.hardware.hyper.ISehHyPer/default`, base64 해독) SDHMS 요청 누적
+  - CPUMaxFreq 1,378,000 716,354 ms, 2,470,000~1,456,000 각 약 10초(단계적 하향), 2,730,000 53,606 ms
+  - GPUMaxFreq 377,000 806,295 ms, 754,000 53,606 ms
+- SDHMS 로그(`SIOP:: AP:... LRP:...` 10~30초 간격 96개, `LoadsFreqs` 10초 간격)와 대조
+  - 22:31:42 큰 코어 2,470,000으로 하향 시작(LRP 37.1 °C), 10초마다 한 단계씩 내려 22:34:04 1,378,000 도달. 중간 코어도 2,400,000 → 1,690,000
+  - LRP 38 °C 이상: 22:31:58~22:36:08(약 4분), 최고 40.4 °C. 22:39 이후 36 °C 미만
+  - 해제: 22:46:12~22:46:22 큰 코어 2,730,000 복귀. 직전 LRP 34.9~35.0 °C
+  - 제한 구간 약 14분 30초 중 LRP 38 °C 이상은 약 4분. 해제는 LRP 35 °C 부근
+  - 같은 구간 AP(SoC) 최고 57.1 °C → 커널 IPA 시작 온도(60 °C) 미만. 이 구간의 주파수 하향은 SIOP 요청에 의한 것
+- 판단: 일상 부하에서도 LRP 38 °C에 닿으면 큰 코어 약 50%, GPU 50% 상한이 10분 이상 유지되어 체감 성능 저하에 영향 있음
+- 확인 못 한 항목: 순정 One UI 4.1 SDHMS의 LRP 계산이 One UI 9 SDHMS(LRP = SKIN 값으로 기록됨)와 같은지. 같지 않으면 순정보다 일찍 제한이 걸리는 것
+- 측정 자료: 임시 폴더 `/tmp/claude-1000/s/860310965588/scratchpad/siop-2211/`(logcat 전체, HyPer 덤프 원본과 해독본), ECT 파서 `/tmp/claude-1000/s/860310965588/scratchpad/ect_thermal.py`
+
+## 2026-12-11 22:59 LRP 계산 순정 One UI 4.1 비교 (사용자 지시)
+- 대상: 순정 SDHMS(`stock/files/sdhms.apk`, One UI 4.1)와 기기 SDHMS(`SamsungDeviceHealthManagerService.apk`, donor S721B 원본과 md5 `4fbd82e1` 동일). 두 `classes.dex`를 baksmali로 해체
+- LRP 계산 경로
+  1. 순정 vendor `vendor.samsung.hardware.thermal@1.0-service`(ISehThermal)가 서미스터(AP, BAT, USB, CHG, PA, CP, WIFI)를 읽고, `/vendor/etc/mercury.json`의 회귀식으로 LRF(앞면), LRB(뒷면) 추정 온도 계산
+     - 식: `Y = mean_Y + scale_Y * sum(coef_i * (x_i - mean_i) / scale_i)`
+  2. SDHMS가 HAL 값을 이름으로 받아 LRP = max(LRF, LRB)로 지정(HAL에 LRP 항목이 없을 때). APR/APT, CAMT 대체는 기능 플래그가 켜진 기기에서만 사용
+  3. 제한 비교에는 각 온도의 `pst + shift` 사용 (순정 `Temperature.r()`, One UI 9 `Temperature.p()` 같은 코드)
+- 확인 결과
+  - 기기 `/vendor/etc/mercury.json`(md5 `27cc2c77`), `btcon.json`(md5 `3d29a75f`)이 순정과 같음. HAL 실행 파일은 12-09 14:11 절에서 순정과 같음 확인
+  - 서미스터 ADC-온도 변환표(`sec-thermistor` `adc_array`/`temp_array`)는 순정 `dtbo.img`에만 있고 빌드한 `dtb.img`에는 없음 → 순정 dtbo 사용으로 입력값도 순정과 같음
+  - 22:29~22:45 SIOP 로그 12개로 회귀식 검산: 계산 LRF/LRB와 로그 값 차이 최대 0.1 °C(반올림). LRP는 매번 LRF, LRB 중 큰 값
+  - SDHMS 가공 함수(이름별 대응, 최댓값 선택, 시험용 대체값)와 제한 단계 클래스(순정 `E1/L1`, One UI 9 `j5/a5`) 구조 같음. `gap`은 `temp`가 하나일 때 다음 단계 온도를 만드는 값으로 두 버전 같은 처리
+- 결론: LRP는 순정 One UI 4.1과 같은 방식, 같은 입력으로 계산됨. LRP 38 °C에서 CPU 1,378 MHz, GPU 377 MHz 제한은 순정 Note10의 원래 동작
+- 비교하지 않은 부분: 제한을 단계적으로 내리고 올리는 시간(22:48 절의 10초 단위 하향, LRP 35 °C 부근 해제)을 결정하는 코드. One UI 9의 단계 생성 함수는 해제용 온도 배열을 따로 받는 인자가 추가되어 있으나 순정 모델에는 해당 속성이 없음
+- 자료: `/tmp/claude-1000/s/860310965588/scratchpad/sdhms/`(두 버전 smali), `/tmp/claude-1000/s/860310965588/scratchpad/mercury_check.py`(회귀식 검산)
+
+## 2026-12-11 23:42 고부하 스로틀링 측정 (사용자 지시 23:29, 측정 종료 지시 23:40)
+- 조건: 부팅 22:27 무렵(가동 1시간 5분 @23:32), 측정 내내 USB 충전(AVGCUR +800~1,000 mA). 부하 앱 `CPU Throttling Test`(com.texts.throttlebench, CPU 전용)
+- 수집(읽기 전용, 약 2초 간격): 클러스터 주파수, 켜진 코어, GPU 클럭·상한·TMU 온도·사용률, AP 서미스터, 배터리 온도, /proc/stat, logcat. 23:32:57부터 사용자 허용 root로 thermal_zone 0~4, cooling_device 0~4 단계, BIG 센서 5개, `/sys/power/cpufreq_max_limit`·`min_limit`
+  - 23:31:54~23:32:15 USB 재연결로 공백(기기 재부팅 아님). logcat은 끝난 뒤 버퍼 전체로 보완
+- 기기에 실제 적용된 커널 값(root 확인)
+  - BIG, MID: 트립 20/60/83/95/100/105/110/115 °C, BIG sustainable 1000, k_po/k_pu/k_i 120/120/20, MID 500, 60/60/20 → 순정 HXJ2 ECT와 같음
+  - G3D: 트립 20/**75**/88/95/... °C, sustainable 1700, k_po/k_pu/k_i 60/**120**/10 → HXJ2 ECT(65 °C, k_pu 60)와 다름
+  - 기기 bootloader `N971NKSU2HWH5`(ECT가 BL에 들어 있음). 22:28 절의 ECT는 `firmware/`의 HXJ2 BL 파일 기준. G3D 차이는 HWH5 ECT 값으로 추정(HWH5 BL 파일 없어 미확인). 커널 소스에 G3D 전용 덮어쓰기 없음
+  - LITTLE, ISP 트립도 HXJ2 ECT와 같음
+- SIOP 제한 시점
+  - LRP 38 °C 이상(23:07~23:25) 구간에서 걸린 CPU 1,378,000, GPU 377,000 상한이 측정 끝(23:40)까지 유지. 23:26~23:36 LRP 36.4~37.7 °C에서도 해제되지 않음. 해제 온도는 22:48 절과 같이 LRP 35 °C 부근, 충전 중에는 LRP가 35 °C 아래로 잘 내려가지 않음
+  - 부팅 후 누적(HyPer 덤프 23:40): SDHMS CPUMaxFreq 1,378,000 1,950초, GPUMaxFreq 377,000 2,391초
+  - 앱 화면 시작 순간(예: 23:34:51 throttlebench 시작) 1~수 초 동안 상한이 2,730,000 / 754,000으로 풀림. siop_model의 AppStart 시나리오(우선순위 2, AP 55 °C 미만 제한 없음)와 맞음
+  - CPUMaxFreq 1,378,000 요청 시 클러스터별 실제 상한: BIG 1,378 MHz, MID 1,690 MHz, LITTLE 제한 없음(1,950 MHz)
+- 부하 구간(23:36:51~23:38:45, 약 2분)
+  - CPU 사용률 평균 LITTLE/MID/BIG 49/99/99 %. BIG 1,378 MHz, MID 1,690 MHz로 87개 표본 전부 고정. GPU 상한 377 MHz 유지(GPU 부하 없음)
+  - 앱 시작 순간(23:36:51) 상한 해제 상태로 BIG 2,340~2,600 MHz → BIG TMU 1~2초 만에 71 °C, 커널 BIG cooling 단계 3. 다음 표본(23:36:52)부터 SIOP 상한 복귀
+  - SIOP 상한 아래에서 BIG TMU 57~65 °C, MID 최고 60 °C, LITTLE 최고 60 °C, G3D 최고 52 °C. 커널 cooling 단계 >0은 BIG만 8개 표본(제어 시작 60 °C 부근), 나머지 0. 켜진 코어 항상 0-7(hotplug 없음)
+  - LRP 37.3 → 39.2 °C(2분), AP 서미스터 최고 48.8 °C
+- 판단
+  - 이번 부하에서 실제 상한을 정한 것은 SIOP(LRP 기준). 커널 IPA는 BIG 60 °C 부근에서 잠깐 개입하는 정도
+  - SIOP 상한이 없으면 BIG은 1~2초 만에 70 °C를 넘고, 이후 커널 IPA가 83 °C 목표로 전력을 조절하는 구조
+- 자료: `/tmp/claude-1000/s/860310965588/scratchpad/load-run/`(samples.txt, root-samples.txt, sdhms-logcat.txt, logcat-all.txt, hyper-decoded.txt, merge.py, timeline.tsv)
+
+## 2026-12-11 23:42 온도 앱 센서 미인식 원인 (사용자 보고 23:40)
+- 앱 2종 APK(기기에서 pull)의 문자열 확인: `CPU Throttling Test`는 `/sys/class/thermal/thermal_zone0~3/temp`, `/sys/devices/virtual/thermal`, DevInfoOverlay는 `/sys/class/thermal/`, `/sys/devices/virtual/thermal/`을 직접 읽음
+- 기기 thermal_zone 파일: DAC `0444 root`, SELinux 레이블 `sysfs_thermal`, Enforcing. shell에서도 Permission denied
+- `sysfs_thermal` 읽기 허용 규칙: 순정 vendor 정책(`vendor_sepolicy.cil`)의 `system_app`, `platform_app`, `hal_thermal_default`, `dumpstate`. 순정과 donor plat 정책은 `system_server`만. 일반 앱(`untrusted_app`)은 순정 One UI 4.1에서도 허용 없음 → 이식으로 생긴 차이 아님
+- 일반 앱이 쓸 수 있는 표준 경로는 동작: `dumpsys thermalservice` `ThermalHAL 2.0 connected: yes`, HAL 온도 AP/BAT/PA/SKIN/USB, headroom 임계값 있음, 배터리 온도(`dumpsys battery`)
+- GPU 쪽 `/sys/kernel/gpu/gpu_tmu`는 shell에서 읽힘(앱 접근 여부는 미확인)
+
+## 2026-12-11 23:52 온도 앱 sysfs_thermal 읽기 허용 규칙 추가 (사용자 결정)
+- 결정: 일반 앱이 `/sys/class/thermal/thermal_zone*/temp`를 읽을 수 있게 SELinux 규칙 추가. 순정에 없는 권한이며 읽기만 추가
+- 수정 전 사본: `oneui-9/backup/sysfs-thermal-app-20261211/customize.sh` (md5 `e90293ea`)
+- `target/d1xks/patches/product_abilist/customize.sh`: `/dev/ion` 블록 다음에 추가. `plat_sepolicy.cil` 끝에 줄바꿈을 보장한 뒤 아래 3줄 추가, 이미 있으면 건너뜀
+  - `(allow untrusted_app_all sysfs_thermal (dir (ioctl read getattr lock open watch watch_reads search)))`
+  - `(allow untrusted_app_all sysfs_thermal (file (ioctl read getattr lock map open watch watch_reads)))`
+  - `(allow untrusted_app_all sysfs_thermal (lnk_file (read getattr)))`
+  - 권한 목록은 같은 정책의 기존 규칙과 같은 형태. `untrusted_app_all` = runas_app, untrusted_app, untrusted_app_25/27/29/30/32/34
+- 반영 근거: 기기 `/vendor/etc/selinux/precompiled_sepolicy.plat_sepolicy_and_mapping.sha256`(`9fc6e4d3`)과 `/system/etc/selinux/plat_sepolicy_and_mapping.sha256`(`4bde39a2`)이 달라 init이 부팅 때 cil로 정책 컴파일
+- 경로 접근: `/sys/class/thermal`은 `sysfs` 레이블. 경로 통과(`domain sysfs dir search`)와 심볼릭 링크 읽기(`domain sysfs lnk_file read getattr`)는 기존 규칙으로 허용. `/sys/class/thermal` 목록 읽기(sysfs dir read)는 추가하지 않음 → 목록으로 센서를 찾는 앱은 `/sys/devices/virtual/thermal`(sysfs_thermal) 목록으로만 찾을 수 있음
+- 검증
+  - donor `plat_sepolicy.cil` 사본에 블록 실행: 3줄 추가, 2회 실행 시 중복 없음, `bash -n` 통과
+  - neverallow 검사(`/tmp/claude-1000/s/860310965588/scratchpad/sepol-test/neverallow_check.py`, plat·system_ext·product neverallow 5,435개, and/or/not 속성식 전개): 충돌 0. 검사기는 `untrusted_app_all sysfs file read` 금지 규칙을 잡아내는 것으로 동작 확인
+  - secilc 전체 컴파일은 미실행: PC에 secilc 없음(apt 후보 3.9-1, 설치에 sudo 필요), 기기 `/system/bin/secilc`는 root 전용(0700)
+- 빌드 안 함, 커밋 없음
+
+## 2026-12-11 23:59 SIOP 임계 온도 수정 (사용자 결정, 규칙 9 예외)
+- 근거: 23:42 절 측정. LRP 38 °C에서 걸린 CPU 1,378 / GPU 377 MHz 상한이 LRP 35 °C 부근까지 풀리지 않아 충전 중 사실상 상시 적용. SIOP를 없애도 커널 보호(IPA 60/83 °C, GPU 75/88 °C, hotplug 96 °C, 115 °C)는 유지되나 표면, 배터리 온도 관리가 사라지므로 삭제 대신 상향 선택
+- 값 출처: 사용자 지정. 같은 모델(SM-N971N)로 검증된 자료 없음 → 전역 규칙 9의 사용자 결정 예외
+- 수정 전 사본: `oneui-9/backup/siop-threshold-20261211/siop_model.xml` (순정 `siop_davinci1x_exynos9820.xml`, md5 `53576045`)
+- `target/d1xks/dvfs/siop_model.xml` (md5 `33e84d64`, 크기 10,454 B 그대로, 바뀐 줄 29개). 수정 스크립트 `/tmp/claude-1000/s/860310965588/scratchpad/siop_edit.py`(원문 일치 개수 확인 후 치환)
+  - AP 구성요소(LRP): `temp` 350:380:450:470 → **350:410:460:500**
+    - CPUFreqMax -1:1378000:1378000:1248000 → **-1:1820000:1378000:1248000**
+    - GPUFreqMax -1:377000:377000:260000 → **-1:572000:433000:260000**
+  - 시나리오: 주파수 값은 순정 유지, CPU/GPU 제한의 LRP 온도 중 37 °C 이상만 +3 °C (35 °C 첫 단계 유지)
+    - Heavyuser CPU 550 → 580, GPU 400:430 → 430:460
+    - MultiWindow, Dex 350:380:410:430 → 350:410:440:460
+    - CameraRecording CPU/GPU, CameraLiveFocusPreview GPU, PowerSharing CPU, SpayClockLimit, SmartSwitch 350:380 → 350:410
+    - EarlySIP 370:390 → 400:420
+    - SIP(LRP*BAT, 점 앞 LRP) 370.0:390.0:410.360:420.380 → 400.0:420.0:440.360:450.380 (BAT 값 유지)
+    - GameThermalCpuControl id -6~3, GameThermalGpuControl id -2~2: 370:380:400 → 400:410:430
+  - 바꾸지 않음: AP 구성요소 MultiWindow 제한(450:470:500), AppStart/Badge/WakeUp(AP 서미스터 55/60/62 °C), LowTemp(배터리 저온), 온도 조건 없는 고정값(CameraNight, ARemoji 377, PowerSharing GPU 377, 게임 id -7/4, -3/3), BackgroundCpuset(주파수 제한 아님), 밝기·충전·CP 등 다른 제한
+- 검증: XML 파싱 통과. `prepare-policies.py`를 임시 폴더로 실행해 정책 3개 생성, `siop_model` 복호화 결과가 수정 파일과 바이트 일치
+- 빌드 안 함, 커밋 없음
+
+## 2026-12-12 00:41 시험용 SIOP 모듈 미적용 원인: KernelSU-Next 부팅 단계 미실행, Issue #6·#7 등록
+- 00:05 시험용 모듈 `d1xks_siop_test.zip`을 `/sdcard/Download/`에 복사, 사용자가 KernelSU-Next로 설치 후 00:34 재부팅
+- 00:36 확인: `/system/etc/s10-sdhms/siop_model` md5가 원래 값(`923ad373`) 그대로
+- 사용자 허용 su로 읽기 전용 확인
+  - 모듈 파일은 `/data/adb/modules_update/d1xks_siop_test/`에만 있음(`siop_model` md5 `ed8fdf69`, 레이블 `system_file`). `/data/adb/modules/<id>`에는 모든 모듈이 `module.prop`와 `update`만 있음(16:32, 21:24 설치 모듈 포함)
+  - dmesg: `KernelSU: read init.rc, comm: init, rc_count: 355, module_rc: 0`, `module rc: open /metadata/ksu/modules.rc failed: -2`
+  - `/system/etc/init/hw/init.rc` 2,981줄. 처리된 `post-fs-data` 동작 중 2,981줄을 넘는 위치에서 온 것 없음, `ksud` 실행 기록 없음
+  - 커널 `KernelSU-Next/kernel/runtime/ksud_integration.c`: init.rc 읽기에서 EOF 때 `on post-fs-data` 등 4개 동작(`exec u:r:ksu:s0 root -- /data/adb/ksud ...`)을 덧붙이는 방식. 감지는 됐으나 init 파서가 덧붙인 내용을 받지 못함
+  - 결론: 이 롬에서 KernelSU-Next 모듈 기능 전체 미동작, su는 정상
+- 바인드 마운트로 시험 가능 확인(읽기 전용): adb `su`가 init과 같은 마운트 공간(`mnt:[4026534915]`), SDHMS는 `PERSISTENT`·`system_app`이라 종료 시 자동 재시작하며 정책 재로딩. 명령 실행은 사용자 결정 대기
+- Issue 등록(사용자 지시): #6 SIOP 임계 온도 상향(enhancement), #7 KernelSU-Next 부팅 단계 미실행(bug). 본문 사본 `/tmp/claude-1000/s/581376147028/scratchpad/issue6.md`, `issue7.md`
+
+## 2026-12-12 00:45 Issue #7 원인 확정과 커널 소스 수정: newfstat 수동 훅 누락
+- 원인: Android Canary 2601(Android 17 계열)부터 libbase `ReadFdToString`이 `fstat`의 `st_size`만큼만 읽고 끝냄. EOF에서 `read()`가 0을 돌려주는 시점이 오지 않아 KernelSU-Next의 `read_proxy`/`read_iter_proxy` 덧붙이기가 호출되지 않음
+  - KernelSU-Next는 이 변화에 맞춰 init의 init.rc `fstat` 결과 `st_size`에 덧붙일 길이(`ksu_rc_len` + `module_rc_len`)를 더하는 처리를 추가함
+    - `f9df4c57` "Refine rc injection, fix issue of Android Canary 2601": kprobes 방식(`sys_newfstat` kretprobe)
+    - `8eacec77` "handle newfstat rc size injection": 수동 훅 방식용 `ksu_handle_newfstat_ret()` (tiann/KernelSU `df640917` 이식)
+  - 이 커널은 `exynos9820_defconfig`에 `# CONFIG_KPROBES is not set` → 수동 훅 방식(`KSU_MANUAL_HOOK`). 훅은 `fs/` 공통 코드에 직접 들어 있음
+  - `fs/stat.c`에는 `vfs_statx`의 `ksu_handle_stat`만 있고 `newfstat` 훅이 없음. 원본 저장소 `aaronthetechie1/9820_kernel` `onekernel-ksun-legacy`의 `fs/stat.c`도 같음(마지막 변경 `68c4e59c` 2025-01-06 "fs: add KSU hooks")
+  - 결과: `read init.rc ... rc_count: 355` 로그(감지, 프록시 교체)까지만 동작하고 init은 원래 파일 크기만 읽음. 2026-12-12 00:41 절의 관찰(덧붙인 위치의 동작 없음)과 맞음
+- 부팅 초기 dmesg 재확인: 00:44 adb `su` dmesg 읽기에서 초기 로그는 버퍼에서 밀려나 확인 불가. `stat init.rc` 로그 유무는 수정 커널로 검증
+- 수정: `kernel/9820_kernel/fs/stat.c` (md5 `f09749d4`, 수정 전 상태는 커밋 `4114e6f6`)
+  - `SYSCALL_DEFINE2(newfstat)`에서 `cp_new_stat()` 성공 뒤 `ksu_handle_newfstat_ret(&fd, &statbuf)` 호출, `#ifdef CONFIG_KSU`로 감쌈
+  - 함수는 KernelSU-Next `runtime/ksud_integration.c` 수동 훅 분기(`#ifdef KSU_KPROBES_HOOK`의 `#else`)에 정의돼 이 빌드에서 컴파일됨. init 프로세스와 init.rc일 때만 동작(`is_init()`, `is_init_rc()`)
+  - kprobes 방식이 거는 지점(`sys_newfstat` 반환)과 같은 위치. arm64 bionic `fstat()`은 `__NR_fstat`(= `sys_newfstat`) 사용
+  - `fstat64`(32비트 호환)는 추가하지 않음: init은 64비트
+- 별개 문제(이번 수정 범위 밖): 이 롬은 early-init에서 `/metadata`를 tmpfs로 마운트하므로 `/metadata/ksu/modules.rc`(모듈이 제공하는 rc)는 매 부팅 비어 있음. 기본 부팅 단계(`ksud post-fs-data` 등)와 모듈 파일 마운트에는 영향 없음
+- 커널 빌드 안 함, 커밋 없음
+
+## 2026-12-12 00:54 KernelSU-Next 업그레이드: legacy 465490a2 (UAPI 5), 관리자 v3.4.2 (사용자 결정)
+- 사용자 지시: KernelSU 버전도 최신으로 업그레이드
+- 조사 (gh api 읽기, 00:53)
+  - 최신 릴리스 `v3.4.2`(2026-10-13, 관리자 `KernelSU_Next_v3.4.2_33355-release.apk`). 4.14 같은 비GKI 커널용 `legacy` 브랜치에는 `-legacy` 태그가 `v3.4.0-legacy`까지만 있음
+  - `legacy` 브랜치 최신 `e5f5ec998d`(2026-11-09)는 고정점 `8af3d4fe`(v3.4.0-legacy) 이후 33커밋. dev 3.4.x 수정 사항을 옮긴 것
+  - ksud는 부팅 단계(`on_post_fs_data`, `on_services`, `on_boot_completed`)와 모듈 설치에서 `ensure_uapi_version_matched()`로 커널 UAPI와 자기 UAPI가 **같은지** 검사하고, 다르면 건너뜀
+  - UAPI: 릴리스 v3.4.0 = 4, v3.4.1·v3.4.2 = 5, dev 최신 = 7(2026-12-11). legacy는 `2d99a2da12`(10-04)에서 5, `0b17f24246`(10-17, module preinit)에서 6
+  - legacy 최신(UAPI 6)에 맞는 공식 관리자는 없음. dev CI 빌드(`b810f4c6e7`, run 47655699097, 2026-12-06, 산출물 2027-03-06 만료)만 UAPI 6
+- 결정: legacy의 UAPI 5 마지막 커밋 `465490a266`(2026-10-17 "kernel: selinux: never sleep while holding the policy rwlock write side") + 공식 관리자 v3.4.2
+  - 빠지는 것(legacy `0b17f24246` 이후): module preinit, 4.9 커널 빌드 수정, 감싼 파일 참조 균형(tiann#3958), bind mount된 init.rc 감지(tiann#3924), SELinux `add_type()` 실패 경로 수정, `set_cred_ucounts` 오류 반환
+- 적용: `kernel/9820_kernel/KernelSU-Next`에서 `git fetch origin legacy`, `git checkout --detach 465490a26667` (사용자 허락). `git describe` = `v3.4.0-legacy-20-g465490a2`
+  - 버전: Kbuild 식 30000 + `rev-list --count` 3025 + 289 = **33314** (이전 33294)
+  - 포함된 변경(20커밋): SELinux hide 정리, sucompat 수정(execveat 플래그 PARM5, ksud 설치 전 sh 대체), service 단계 중복 실행 방지(tiann#3800), 관리자 패키지 이름 고정(tiann#3868), avtab/xperms·policydb.len·pkg_observer 교착 수정, `shell_su_adb_only`·`force_feature` 기능, SELinux 정책 쓰기 잠금 중 sleep 금지
+  - init.rc 덧붙이기 쪽: `is_init_rc()` 경로 비교, `ksu_handle_vfs_read()`가 `ksu_init_rc_hook`이 꺼지면 바로 반환(수동 훅 오버헤드 감소). `ksu_handle_newfstat_ret()` 그대로 → 00:45 절 `fs/stat.c` 수정과 함께 동작
+- 검증(빌드 전)
+  - 커널이 수동 훅으로 호출하는 KernelSU 함수·변수 11개(`ksu_handle_execveat`, `_sucompat`, `ksu_handle_faccessat`, `ksu_handle_stat`, `ksu_handle_vfs_read`, `ksu_handle_newfstat_ret`, `ksu_handle_input_handle_event`, `ksu_handle_sys_reboot`, `ksu_execveat_hook`, `ksu_input_hook`, `ksu_vfs_read_hook`) 모두 새 코드에 정의, 인자 형식 동일
+  - Kbuild 변경에 커널 소스를 고치는 `sed -i` 규칙 추가 없음
+- 상위 저장소 `kernel/9820_kernel` 상태: `KernelSU-Next`(서브모듈 커밋 변경), `fs/stat.c` 미커밋 수정. 커널 빌드 안 함
+- 실기기 쪽: 관리자 앱(현재 ksud 3.4.0, UAPI 4)을 v3.4.2로 바꿔야 함. 커널만 바꾸고 관리자를 그대로 두면 UAPI 불일치로 부팅 단계가 계속 건너뜀
+
+## 남은 일 (2026-12-12 00:54 기준)
 1. 사용자 실기기 확인: 보안 폴더 생성(초기화로 삭제됨), 계정 재로그인
 2. data 유지 설치 시 서명 기록 문제 재발 방지: 빌드마다 fingerprint를 바꾸는 방식 검토 여부 사용자 결정
 3. TWRP `twrp sideload`(OpenRecoveryScript) 현상: 14차에서 화면 직접 시작 방식으로 정상 설치 확인(09:13 절). README 설치 절차 반영 여부 결정
@@ -1287,4 +1583,10 @@
 10. README 갱신 여부 결정: 상태 줄, 준비물 zip 이름·SHA-256(v1.0.2 = 14차 zip), 1장의 보안 폴더 문구, 기능 상태 절의 #3 항목(해결됨). 저장소 README.md는 미커밋 수정 상태
 11. faceservice 크래시(libImageCropper ICE 모델) 원인 확인, 이슈 등록 여부 결정
 12. (해결) 카메라 촬영음 패치: 15차 실기기 확인(11:10 절), v1.1.0 커밋·push(11:14 절)
-13. (해결) SM-S721N 기기 정보(11:35, 11:53, 12:44 절): 17차 설치(13:23 절), 사용자 실기기 확인, `v1.2.1` 커밋(15:25 절). 태그 `v1.2.1`과 push 여부 사용자 결정
+13. (해결) SM-S721N 기기 정보(11:35, 11:53, 12:44 절): 17차 설치(13:23 절), 사용자 실기기 확인, `v1.2.1` 커밋, 태그, push(15:25 절). system_ext(15:32 절), vendor_dlkm(15:56 절) 식별값 누락 수정은 소스만 반영, 다음 빌드에 포함
+14. kmxservice `IFabricCryptoService` null 크래시, 설정 앱 자녀 보호(Supervision) 메뉴 크래시(`com.samsung.android.app.parentalcare` 없음) 원인 확인 여부 결정(15:32 절)
+15. KernelSU-Next 관리자에서 Shell root 허용 해제(사용자, 15:56 절, 23:32에 다시 허용)
+16. SIOP 임계 온도 상향(Issue #6): 소스 반영(2026-12-11 23:59 절). 시험 모듈로 기기 적용됨(2026-12-12 01:29 절, siop_model md5 ed8fdf69). 같은 부하로 재측정
+17. 온도 앱용 `sysfs_thermal` 읽기 규칙: 소스 반영(2026-12-11 23:52 절). 다음 빌드 후 실기기에서 온도 앱 확인. 빌드 전 secilc 전체 컴파일 검사 여부 결정
+18. G3D ECT 차이(기기 BL HWH5, 트립 75 °C·k_pu 120)와 문서 기준 BL(HXJ2) 정리 여부 결정(23:42 절)
+19. (해결) KernelSU-Next 모듈 미적용(Issue #7): 커널 `c8986484`(로컬), OneROM `da4fa78` push, 이슈 닫음(2026-12-12 01:32 절). 롬 zip 반영은 다음 빌드(사용자: 다른 작업 이후로 보류). README 갱신 안 함(사용자 결정)

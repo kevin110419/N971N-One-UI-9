@@ -401,3 +401,74 @@
 2026-12-11 13:23  [설치] 17차 sideload 완료(12:55:33~13:23:48, adb exit 0, Total xfer 1.00x). recovery.log "script succeeded", Install took 1691초. 리커버리는 OrangeFox(product fox_d1x). 재부팅 전
 2026-12-11 15:25  [지시] 사용자: 17차 실기기 확인, 정상 적용 보고. 커밋 지시
 2026-12-11 15:25  [문서] 13:23 설치 절, 15:25 확인·버전 절 추가. versions.md에 v1.2.0(16차), v1.2.1(17차) 행 추가. docs 사본을 OneROM/docs로 복사
+2026-12-11 15:25  [git] 커밋 479f9ec "d1xks: v1.2.1 (build 17), device identity SM-S721N (Galaxy S24 FE)" (7개 파일: 소스 4개, docs 사본 3개). README.md 미포함, 태그·push 없음
+2026-12-11 15:27  [git] 태그 v1.2.1(479f9ec), mine에 d1xks(325df26..479f9ec)·v1.2.1 push(사용자 지시). ls-remote로 d1xks = v1.2.1 = 479f9ec 확인
+2026-12-11 15:28  [지시] 사용자: 기기 내부 적용 상태 adb 확인 지시
+2026-12-11 15:28  [검증] adb.exe 읽기 전용 확인(getprop, floating_feature.xml, plat_property_contexts, logcat crash, 15:28~15:32). system_ext 식별값만 S721B(donor) 값으로 남음
+2026-12-11 15:32  [파일] product_abilist/customize.sh: system_ext model, name, device, fingerprint, incremental을 S721N 값으로 지정하는 5줄 추가. 17차 system_ext build.prop 사본으로 실행 확인. 빌드 안 함, 커밋 없음
+2026-12-11 15:34  [검증] 사용자 root 1회 허용 지시. adb shell su -c id 결과 "su: inaccessible or not found"(shell uid 2000 미허용 상태). 사용자에게 KernelSU-Next 관리자에서 Shell 권한 허용 요청
+2026-12-11 15:35  [검증] 사용자 Shell root 허용 후 재시도. su -c id = uid 0, context u:r:ksu:s0. root 읽기 전용 확인 시작
+2026-12-11 15:40  [파일] product_abilist/customize.sh: vendor, odm 루프에 vendor_dlkm 추가(vendor/vendor_dlkm/etc/build.prop, model, name, device r12s, fingerprint, incremental). 17차 사본으로 실행 확인. 빌드 안 함, 커밋 없음
+2026-12-11 15:56  [검증] 기기 /vendor 전체 1,860개 파일 md5가 17차 work_dir과 모두 일치. 기기 /vendor 다중 패턴 grep(15:35~15:55)은 너무 느려 중단하고 md5 비교로 대체
+2026-12-11 22:28  [조사] 사용자 질문: CPU/GPU 온도 제한 임계값. 순정 BL N971NKSU2HXJ2 sboot.bin의 ECT(0x4cc00, PARA2005) THERMAL/PIDTM 블록 해석, 커널 DT thermal-zones, siop_model.xml 대조
+2026-12-11 22:47  [지시] 사용자: SIOP 제한이 체감 성능 저하 원인인지 기기 측정(A안) 지시, 기기 연결(R3CN30BLPDJ, 부팅 후 21분, USB 충전 중)
+2026-12-11 22:48  [검증] adb.exe 읽기 전용 수집(logcat -d 199,629줄, dumpsys HyPer, 22:47:53~22:48:15). thermal_zone sysfs는 shell 권한 거부, su 미사용
+2026-12-11 22:48  [확인] SDHMS CPUMaxFreq 1,378,000 716초, GPUMaxFreq 377,000 806초. 큰 코어 제한 22:31:42~22:46:10(약 14분 30초), 그중 LRP 38 °C 이상은 22:31:58~22:36:08(약 4분). 같은 구간 AP 최고 57.1 °C(커널 IPA 시작 60 °C 미만)
+2026-12-11 22:56  [지시] 사용자: LRP 계산을 순정 One UI 4.1과 비교 지시
+2026-12-11 22:56  [조사] 순정 SDHMS(stock/files/sdhms.apk)와 기기 SDHMS(donor S721B 원본과 md5 4fbd82e1 동일) classes.dex를 baksmali로 해체해 LRP 계산 경로 비교
+2026-12-11 22:57  [검증] adb.exe 읽기 전용(dumpsys thermalservice, logcat, md5sum). 기기 /vendor/etc/mercury.json, btcon.json md5가 순정과 동일. lshal debug는 shell 권한 거부
+2026-12-11 22:59  [확인] LRF/LRB = 순정 vendor thermal HAL이 mercury.json 회귀식으로 계산, LRP = max(LRF, LRB). 22:29~22:45 로그 12개 검산 오차 0.1 °C 이하. SDHMS 가공 로직(이름 대응, 최댓값, 비교 값 pst+shift)은 두 버전 같은 구조 → LRP는 순정과 같은 방식으로 계산됨
+2026-12-11 23:29  [지시] 사용자: 고부하 작업 중 스로틀링 특성 측정 지시
+2026-12-11 23:29  [검증] adb.exe 읽기 전용 수집 시작(23:29:51, 약 2초 간격: 클러스터 주파수, 켜진 코어, GPU 클럭·상한·TMU·사용률, AP 서미스터, 배터리 온도, /proc/stat; logcat 실시간)
+2026-12-11 23:31  [검증] 23:31:54 USB 재연결로 수집 끊김(기기 재부팅 아님, transport_id 2→4). 23:32:15 자동 재연결 방식으로 재시작
+2026-12-11 23:32  [지시] 사용자: Shell su/root 허용. 23:32:57부터 root 읽기 전용 수집 추가(thermal_zone 0~4, cooling_device 0~4, BIG 센서, /sys/power/cpufreq_max_limit·min_limit)
+2026-12-11 23:40  [지시] 사용자: 측정 종료 지시, 온도 앱이 센서를 인식하지 못한다는 보고. 수집기 3개 종료(23:40:13), 기기 쪽 반복 스크립트 잔존 없음 확인, logcat 전체·HyPer 덤프 수집
+2026-12-11 23:42  [확인] 부하(CPU Throttling Test, 23:36:51~23:38:45): BIG 1,378 / MID 1,690 MHz 고정, SIOP 상한 1,378,000 유지, BIG TMU 최고 65 °C(앱 시작 순간 71 °C), 커널 BIG cooling 단계 >0 8회. G3D 실제 트립 75 °C·k_pu 120(HXJ2 ECT 65 °C·60과 다름), 기기 BL N971NKSU2HWH5
+2026-12-11 23:42  [확인] 온도 앱 2종(throttlebench, DevInfoOverlay)은 /sys/class/thermal 직접 읽기. sysfs_thermal 읽기 허용은 system_app, platform_app, thermal HAL뿐(순정 vendor 정책과 같음)
+2026-12-11 23:52  [지시] 사용자: 온도 앱용 sysfs_thermal 일반 앱 읽기 허용 결정(예), SIOP 제한 삭제 시 커널 영향과 임계 온도 상향 적절성 질문
+2026-12-11 23:52  [파일] 백업 oneui-9/backup/sysfs-thermal-app-20261211/customize.sh(md5 e90293ea). product_abilist/customize.sh: plat_sepolicy.cil에 untrusted_app_all → sysfs_thermal 읽기 규칙 3줄 추가(dir, file, lnk_file, 쓰기 없음). 빌드 안 함, 커밋 없음
+2026-12-11 23:52  [검증] donor plat_sepolicy.cil 사본에 블록 실행: 규칙 3줄 추가, 2회 실행 시 중복 없음, bash -n 통과. neverallow 검사(plat, system_ext, product 5,435개, 속성식 전개): 충돌 0. 검사기는 sysfs 일반 읽기 금지 규칙으로 동작 확인. secilc 전체 컴파일은 미실행(PC에 secilc 없음, 기기 secilc는 root 전용)
+2026-12-11 23:59  [결정] 사용자: SIOP 임계 온도 수정(규칙 9 예외). AP 구성요소 LRP 35/41/46/50 °C, CPU 제한없음/1,820,000/1,378,000/1,248,000, GPU 제한없음/572,000/433,000/260,000. 시나리오는 값 유지, CPU/GPU 제한의 LRP 온도 중 37 °C 이상만 +3 °C
+2026-12-11 23:59  [파일] 백업 oneui-9/backup/siop-threshold-20261211/siop_model.xml(md5 53576045, 순정). target/d1xks/dvfs/siop_model.xml 수정(md5 33e84d64, 10,454 B 동일), 바뀐 줄 29개. 빌드 안 함, 커밋 없음
+2026-12-11 23:59  [검증] XML 파싱 통과. prepare-policies.py를 임시 폴더로 실행해 siop_default/siop_model/ssrm_default 생성, siop_model 복호화 결과가 수정 파일과 바이트 일치
+2026-12-12 00:01  [지시] 사용자: SIOP 수정을 실기기에 바로 적용해 시험하고 싶다는 요청
+2026-12-12 00:01  [파일] 시험용 KernelSU 모듈 d1xks_siop_test.zip 생성(scratchpad/siop-module, zip md5 55516de5): /system/etc/s10-sdhms/siop_model만 덮어씀(prepare-policies.py 출력, 복호화 = target/d1xks/dvfs/siop_model.xml). 기기 설치 안 함
+2026-12-12 00:05  [설치] 사용자 지시로 d1xks_siop_test.zip을 adb.exe push로 /sdcard/Download/에 복사(00:05:48), 기기 쪽 md5 55516de5 일치. 모듈 설치·재부팅은 사용자
+2026-12-12 00:22  [지시] 사용자: 모듈 설치 후 부팅 완료 보고
+2026-12-12 00:22  [검증] adb devices는 device(transport_id 5)이나 adb shell 명령(uptime, echo 등)이 모두 응답 없음(00:22:36~00:24:33, timeout)
+2026-12-12 00:25  [검증] PC 쪽 adb reconnect 후 기기 목록에서 사라짐(00:26:18 no devices). 기기 화면 상태 사용자 확인 요청
+2026-12-12 00:39  [검증] 사용자 허용 su로 읽기 전용 확인: 모듈 파일은 modules_update에만 있고(siop_model md5 ed8fdf69) 기기 /system/etc/s10-sdhms/siop_model은 원래 값(923ad373). 모든 모듈이 update 표시 상태. init.rc 2,981줄 넘는 위치의 post-fs-data 동작 없음 → KernelSU-Next init.rc 덧붙이기(ksud post-fs-data/services/boot-completed)가 이 롬에서 실행되지 않음, 모듈 기능 전체 미동작
+2026-12-12 00:41  [지시] 사용자: SIOP 온도 수정을 Issue #6, KernelSU 작동 문제를 Issue #7로 등록 지시
+2026-12-12 00:41  [이슈] gh issue create: #6 "SIOP: LRP 38 °C에서 CPU 1,378 / GPU 377 MHz 제한이 사실상 상시 적용, 임계 온도 상향"(enhancement), #7 "KernelSU-Next: init.rc 덧붙이기 미동작으로 ksud 부팅 단계가 실행되지 않아 모듈 전체 미적용"(bug)
+2026-12-12 00:43  [지시] 사용자: Issue #7(KernelSU-Next 모듈 미적용) 수정 작업 시작 지시
+2026-12-12 00:44  [조사] KernelSU-Next 서브모듈 이력 확인: f9df4c57(Android Canary 2601부터 libbase ReadFdToString이 fstat st_size만큼만 읽음, st_size 늘리기 추가), 8eacec77(수동 훅용 ksu_handle_newfstat_ret 추가). 커널 defconfig CONFIG_KPROBES 꺼짐 → 수동 훅 방식, fs/stat.c newfstat 훅 없음(원본 저장소 onekernel-ksun-legacy도 없음, gh api 읽기)
+2026-12-12 00:44  [검증] adb.exe su dmesg 읽기: 부팅 초기 로그는 버퍼에서 밀려나 확인 불가
+2026-12-12 00:45  [파일] kernel/9820_kernel/fs/stat.c: SYSCALL newfstat 성공 시 ksu_handle_newfstat_ret(&fd, &statbuf) 호출 추가(7줄, md5 f09749d4). 커널 빌드 안 함, 커밋 없음
+2026-12-12 00:53  [지시] 사용자: KernelSU-Next 최신 버전으로 업그레이드 지시(수신 시각 기록 없음, 기록 시각 기준)
+2026-12-12 00:53  [조사] gh api 읽기: 최신 릴리스 v3.4.2(2026-10-13, UAPI 5, -legacy 태그 없음). legacy 브랜치 최신 e5f5ec998d(2026-11-09), 고정점 v3.4.0-legacy(8af3d4fe) 이후 33커밋, UAPI 4→6(2d99a2da12에서 5, 0b17f24246 module preinit에서 6). ksud는 커널과 UAPI가 같아야 부팅 단계 실행(ensure_uapi_version_matched). UAPI 6 관리자는 공식 릴리스 없음, dev CI 빌드(b810f4c6e7, run 47655699097, 2026-12-06, 산출물 2027-03-06 만료)만 있음
+2026-12-12 00:54  [결정] 사용자: KernelSU-Next legacy UAPI 5 마지막 커밋 465490a266 + 공식 관리자 v3.4.2 선택, 서브모듈 git fetch·checkout 허락(커밋 없음)
+2026-12-12 00:54  [git] kernel/9820_kernel/KernelSU-Next: git fetch origin legacy, git checkout --detach 465490a26667(v3.4.0-legacy-20-g465490a2, UAPI 5, rev-list 3025 → KSU 버전 33314). 상위 저장소는 서브모듈·fs/stat.c 미커밋 수정 상태
+2026-12-12 00:54  [검증] 커널 수동 훅이 호출하는 KernelSU 함수·변수 11개 모두 새 코드에 정의, 훅 함수 인자 형식 동일, Kbuild에 커널 소스 sed 수정 규칙 추가 없음. 커널 빌드 안 함
+2026-12-12 01:04  [지시] 사용자: 커널 빌드 진행 지시
+2026-12-12 01:04  [빌드] 커널 빌드 시작: EXTRA_CONFIGS=onerom.config ./build.sh -m d1xks -k y (fs/stat.c newfstat 훅 + KernelSU-Next 465490a2), 로그 kernel/build-d1xks-issue7.log
+2026-12-12 01:08  [빌드] 커널 빌드 완료(01:04:31~01:08:43, 약 4분 12초), exit 0. KernelSU-Next version 33314, 경고 2건(defconfig ONEUI7_WORKAROUND 재지정, modpost.c 형 변환: 이전 빌드와 같은 종류)
+2026-12-12 01:09  [검증] vmlinux: sys_newfstat 반환 경로에서 ksu_common_newfstat_ret 호출(LTO 인라인). boot.img "KernelSU version 33314". dtb.img sha256 71efbafb 이전과 동일
+2026-12-12 01:09  [파일] 백업 oneui-9/backup/kernel-ksu33294-20261212/(boot.img 4305dd57, SHA256SUMS, README.md). target/d1xks/kernel/boot.img 교체(e2ce4133), SHA256SUMS 갱신, d1xks-ksu-newfstat-hook.patch 추가
+2026-12-12 01:09  [문서] target/d1xks/kernel/README.md(KernelSU 커밋·버전·UAPI, newfstat 훅), oneui-9-port.md(빌드 절차 서브모듈 checkout·패치 적용, 버전 33314, 관리자 v3.4.2) 갱신. 롬 빌드 안 함, 커밋 없음
+2026-12-12 01:11  [설치] 사용자 지시로 새 boot.img를 adb.exe push로 /sdcard/Download/d1xks-boot-ksu33314.img에 복사(01:11:09~01:11:10), 기기 쪽 md5 da23eadb 일치. 관리자 v3.4.2 설치·플래시·재부팅은 사용자
+2026-12-12 01:15  [검증] 사용자 boot.img 플래시 후 부팅 보고. adb.exe su 읽기 전용 확인(01:15:50~): dmesg sys_newfstat: stat init.rc(144656 → 145011), read_iter_proxy: append 355 / append done, init.rc:2983 post-fs-data에서 ksud post-fs-data 실행(u:r:ksu:s0, exit 0). logcat: post-fs-data, services, boot-completed 모두 "UAPI version mismatch: kernel=5, ksud=4" 로 건너뜀. 관리자 com.rifsxd.ksunext versionCode 33294, /data/adb/ksud 3.4.0(uapi 4) 그대로 → 모듈은 계속 update 상태, siop_model md5 923ad373(원래 값). dmesg·logcat 사본 scratchpad/boot-ksu33314/
+2026-12-12 01:19  [검증] 사용자: 관리자 v3.4.2 업데이트·재부팅 보고. adb.exe su 읽기 전용(01:19:25~): ksud 3.4.2(uapi 5), versionCode 33355. post-fs-data(0.77초)·services·boot-completed 모두 실행, 모듈 8개 modules_update → modules 이동, post-fs-data.sh·service.sh 실행, zygisk 모듈 3개 로드. siop_model md5 923ad373 그대로, 모듈 마운트 없음
+2026-12-12 01:20  [조사] ksud v3.4.2 소스(metamodule.rs, init_event.rs)와 문서: 모듈 system 파일 마운트는 /data/adb/metamodule의 metamount.sh가 담당, 메타모듈이 없으면 마운트 안 함. 기기에 /data/adb/metamodule 없음. 커널 CONFIG_OVERLAY_FS=y, /proc/filesystems overlay 있음. 관리자 앱 공식 메타모듈 목록(KernelSU-Next-Modules-Repo meta_modules.json): meta-overlayfs, Meta Magic Mount, Hybrid Mount, Mountify 등
+2026-12-12 01:25  [검증] 사용자: meta-overlayfs(1.3.1) 설치·재부팅 보고. adb.exe su 읽기 전용(01:25:02~): /data/adb/metamodule → modules/meta-overlayfs, metamount.sh 실행 성공(01:23:30), modules.img(2 GiB) loop 마운트. siop_model md5 923ad373 그대로, init 마운트 공간에 overlay 마운트 없음
+2026-12-12 01:25  [확인] 원인: meta-overlayfs는 모듈 설치 시 metainstall.sh가 system/ 등을 modules.img(mnt/<id>/)로 복사하는 구조. 메타모듈 설치 전에 깔린 system/ 보유 모듈 2개(adguardcert, d1xks_siop_test)는 이미지에 없음(mnt에는 lost+found만) → 두 모듈 재설치 필요
+2026-12-12 01:29  [검증] 사용자: adguardcert·d1xks_siop_test 재설치 후 재부팅 보고. adb.exe su 읽기 전용(01:29:21~): modules.img mnt/에 두 모듈 system/ 복사됨, /proc/1/mountinfo에 /system overlay(KSU, lowerdir adguardcert:d1xks_siop_test:/system), /system/etc/s10-sdhms/siop_model md5 ed8fdf69(시험 모듈 값), 레이블 system_file. Issue #7 증상 해결
+2026-12-12 01:32  [지시] 사용자: 커밋, push, Issue #7 닫기 지시. README 갱신 안 함, 롬 빌드는 다른 작업 이후로 보류(수신 시각 기록 없음, 첫 커밋 01:32:05 이전)
+2026-12-12 01:32  [커밋] kernel/9820_kernel d1xks-stock-electrical c8986484 "d1xks: KernelSU-Next legacy 465490a2, newfstat manual hook"(fs/stat.c, KernelSU-Next 서브모듈). 사용자 소유 원격 없음, push 안 함
+2026-12-12 01:32  [파일] target/d1xks/kernel/README.md: 커널 커밋 c898648 표기로 수정
+2026-12-12 01:32  [커밋] OneROM d1xks da4fa78 "d1xks: kernel with KernelSU-Next 33314, init.rc rc injection fix (#7)"(target/d1xks/kernel boot.img·SHA256SUMS·README.md·d1xks-ksu-newfstat-hook.patch, 스테이징 바이트 검사 통과). README.md, siop_model.xml, customize.sh는 제외(미커밋 유지)
+2026-12-12 01:32  [push] git push mine d1xks: 479f9ec..da4fa78. GitHub 경고: boot.img 50.91 MB가 권장 50 MB 초과(거부 한도 100 MB 미만)
+2026-12-12 01:32  [이슈] gh issue close 7 --reason completed, 원인·수정·실기기 확인·사용 조건 댓글(사본 scratchpad/issue7-close.md). 닫힌 시각 01:32:57
+2026-12-12 01:34  [파일] 사용자 지시로 최종 산출물(target/d1xks/kernel)과 중복되는 커널 빌드 결과 삭제: kernel/9820_kernel/build/out/d1xks/{boot.img, dtb.img(sha256 최종본과 동일), Image, ramdisk.cpio.gz(boot.img 구성 요소), zip/(CreckerKernel-2.6.5-N10_d1xks_OFFICIAL_KSU_12-12-2026_01-08-42.zip과 files/)}, 약 179 MB. 빌드본 dtbo.img(순정 dtbo와 다름)는 유지
+2026-12-12 01:36  [지시] 사용자: 다시 커밋·push 지시. 이번 수정(Issue #7)을 v1.2.2로 버전 지정(롬 빌드 없음)
+2026-12-12 01:36  [확인] 01:34 삭제 파일은 커널 저장소 .gitignore(/build/out/) 대상이라 커밋할 변경 없음
+2026-12-12 01:36  [문서] oneui-9-versions.md: v1.2.2 행(커널 빌드 2026-12-12 01:04, 수정, Issue #7), 롬 빌드 없이 버전 지정 메모, 태그와 소스 상태 v1.2.2 항목 추가
