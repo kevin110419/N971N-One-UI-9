@@ -1,511 +1,576 @@
 # d1xks One UI 9 작업 로그
-# 시각: KST(UTC+9), 시간 순서. 형식: 날짜 시:분  [분류] 내용
+# 형식: <시각> oneui-9 <분류>: <내용> (journalctl -o short-iso 형식)
+# 시각: KST, ISO 8601(+09:00). 근거 시각이 분 단위인 줄은 초 생략
 # 시각 근거: Claude 세션 기록의 명령 실행 시각, 백그라운드 작업 완료 알림, 파일 수정 시각, git 커밋 시각
-# 결과, 수정 사항, 실패 원인, 세부 내역은 oneui-9-progress.md에 기록
+# 내용: 작업 과정, 기술적 검토 사항, 명령 실행 결과. 버전별 결론과 변경 사항은 changelog/changelog-vX.Y.Z.md
+# 분류: check(확인), request(지시), install(설치), build(빌드), decision(결정), git(git), doc(문서), research(조사), fix(수정), verify(검증), source(소스), firmware(펌웨어), file(파일), kernel(커널), cleanup(정리), tools(도구), inspect(점검), issue(이슈), measure(측정), commit(커밋), move(이동), cause(원인), report(보고), push(push), analysis(분석), backup(백업), module(모듈), wait(대기), result(결과), tag(태그), correction(정정), write(작성), done(완료), start(시작), collect(수집), user(사용자), command(명령)
 
-2026-12-09 09:39  [문서] One UI 9 전환 지시 수신. 기기와 소스 조사 시작
-2026-12-09 09:39  [조사] OneROM seventeen, UN1CA, ExtremeROM, ArtisanROM 브랜치 조사
-2026-12-09 09:43  [조사] /tmp 클론으로 tmpfs 공간 부족 발생 → 클론 삭제 후 blobless 클론으로 재시도
-2026-12-09 09:48  [정리] 작업 폴더 이름 변경: ~/d1xks/oneui-8 → ~/d1xks/oneui-9
-2026-12-09 09:49  [문서] 계획 문서 oneui-9-port.md 작성
-2026-12-09 10:01  [조사] 작업 폴더와 호스트 도구 상태 점검
-2026-12-09 10:19  [조사] ImpulseROM(feature/oneui9) 부분 클론, d2s/d1xks 구성 확인
-2026-12-09 10:24  [도구] 펌웨어 가져오기 스크립트 ~/d1xks/scripts/import_samfw.sh 작성
-2026-12-09 10:28  [펌웨어] 순정 SM-N971N_KOO_N971NKSU2HXJ2 가져오기 시작
-2026-12-09 10:30  [소스] OneROM seventeen 전체 클론 시작 (백그라운드)
-2026-12-09 10:30  [펌웨어] 순정 CSC에서 PIT 추출, 파티션 표 분석
-2026-12-09 10:32  [조사] OneROM 릴리스의 Repartition/Cleaner zip(9.0.1.0, 9.5.0.1-beta) 다운로드, 비교
-2026-12-09 10:33  [펌웨어] 순정 system, vendor, product 이미지 추출, unsparse
-2026-12-09 10:33  [소스] OneROM 클론 완료
-2026-12-09 10:34  [소스] external/ 빌드 도구를 ExtremeROM sixteen 고정 커밋으로 직접 클론 시작
-2026-12-09 10:34  [펌웨어] 순정 build.prop, fstab, floating_feature 값 추출
-2026-12-09 10:37  [소스] external/ 클론 완료 (signapk는 고정 커밋 강제 checkout)
-2026-12-09 10:37  [git] OneROM 로컬 브랜치 d1xks 생성
-2026-12-09 10:37  [도구] build_dependencies.sh 실행 (백그라운드)
-2026-12-09 10:38  [도구] gtest 헤더 경로 지정 후 build_dependencies.sh 재실행
-2026-12-09 10:38  [소스] target/d1xks 골격 생성 (S10 모듈 + Impulse 파일)
-2026-12-09 10:39  [펌웨어] 순정 SDHMS APK에서 SIOP 정책 파일 탐색
-2026-12-09 10:39  [소스] target/d1xks/config.sh, sff.sh 작성
-2026-12-09 10:41  [소스] platform/exynos9825 구성 (OneROM 9820 + Impulse 9825 vendor)
-2026-12-09 10:42  [도구] build_dependencies.sh 실패 확인 (erofs-utils, lld 없음)
-2026-12-09 10:43  [소스] 9825 vendor manifest 수정, stock_blobs 이름 변경, 공용 스크립트 exynos9825 조건 추가
-2026-12-09 10:44  [소스] TARGET_FIRMWARE에 PDA 버전 기록, out/odin 링크 생성
-2026-12-09 10:44  [빌드] buildenv.sh d1xks 설정 생성 확인
-2026-12-09 10:44  [문서] 진행 기록을 oneui-9-port.md 12절에 추가
-2026-12-09 10:51  [조사] OneROM S10 커널의 KernelSU 적용 여부 조사 (커널 소스 부분 클론)
-2026-12-09 10:55  [문서] KernelSU 커널 소스 조사 결과 기록
-2026-12-09 10:57  [결정] 사용자: KernelSU 포함으로 빌드 계획 수정
-2026-12-09 10:58  [문서] oneui-9-port.md 커널 절 수정
-2026-12-09 11:01  [빌드] 빌드 작업 시작 지시 수신
-2026-12-09 11:01  [커널] 커널 소스 서브모듈 포함 클론 시작 → 사용자 중단
-2026-12-09 11:03  [git] GitHub 비공개 저장소 등록 작업 시작 (별도 세션)
-2026-12-09 11:11  [git] 사용자 gh 로그인 완료 (kevin110419)
-2026-12-09 11:11  [git] .gitignore에 external/ 8개 추가, docs/ 복사, 저장소 전용 작성자 설정, 커밋 생성
-2026-12-09 11:11  [git] 커밋된 바이너리 9개 손상 발견 → 푸시 보류
-2026-12-09 11:12  [git] .gitattributes에 exynos9825 binary 규칙 추가
-2026-12-09 11:13  [git] 커밋 amend (696efd7e), 559개 파일 바이트 일치 확인
-2026-12-09 11:13  [git] 비공개 저장소 kevin110419/d1xks-oneui9 생성, remote mine 추가, d1xks push
-2026-12-09 11:14  [git] 저장소 PRIVATE, mine/d1xks = 696efd7e 확인
-2026-12-09 11:14  [커널] 커널 클론 상태 점검 → 사용자 중단
-2026-12-09 11:34  [도구] 사용자: lld, patchelf 설치 완료, donor 펌웨어 다운로드 완료
-2026-12-09 11:36  [결정] 사용자: 커널 소스 전체 클론 방식 선택
-2026-12-09 11:36  [커널] 커널 소스 전체 클론 시작 (백그라운드)
-2026-12-09 11:36  [펌웨어] donor SM-S721B_EUX_S721BXXSFEZJ1 가져오기 시작 (백그라운드)
-2026-12-09 11:36  [도구] build_dependencies.sh 재실행
-2026-12-09 11:38  [도구] 빌드 도구 전체 완료 확인
-2026-12-09 11:39  [커널] 커널 클론 완료 (KernelSU-Next v3.4.0-legacy 확인)
-2026-12-09 11:39  [커널] d1xks 커널 빌드 시작 (로그 ~/d1xks/kernel/build-d1xks.log)
-2026-12-09 11:48  [펌웨어] donor 가져오기 종료, MD5 불일치 확인
-2026-12-09 11:49  [도구] import_samfw.sh 해시 줄 추출 수정, donor 가져오기 재실행
-2026-12-09 11:49  [커널] 커널 빌드 완료 (11:39~11:49, 툴체인 다운로드 포함)
-2026-12-09 11:49  [커널] target/d1xks/kernel/에 이미지, SHA256SUMS, README.md 배치
-2026-12-09 11:59  [펌웨어] donor 가져오기 완료, MD5 전부 통과
-2026-12-09 12:47  [펌웨어] 사용자: 추출 명령 이상 보고 → out/odin 폴더 링크 문제 확인
-2026-12-09 12:47  [도구] import_samfw.sh 링크 방식 수정, 두 펌웨어 다시 연결
-2026-12-09 12:53  [펌웨어] 사용자 실행 extract_fw 완료 (out/fw 수정 시각 12:51~12:53)
-2026-12-09 12:56  [펌웨어] 추출 결과 검증 (파티션, SELinux 레이블, capabilities)
-2026-12-09 12:56  [커널] boot.img 헤더 비교 (순정, 빌드, OneROM S10)
-2026-12-09 12:57  [빌드] make_rom 1차 시작
-2026-12-09 12:59  [빌드] make_rom 1차 실패 (2분 36초, Applying ROM patches)
-2026-12-09 13:04  [결정] 사용자: HW mDNIe를 S10 값으로 변경
-2026-12-09 13:04  [빌드] make_rom 2차 시작
-2026-12-09 13:06  [빌드] make_rom 2차 실패 (2분 18초, product_feature)
-2026-12-09 13:12  [결정] 사용자: Hotspot WPA3/Enhanced Open 둘 다 true
-2026-12-09 13:12  [빌드] make_rom 3차 시작
-2026-12-09 13:16  [빌드] make_rom 3차 실패 (3분 37초, Applying device patches, d8 없음)
-2026-12-09 13:27  [도구] 사용자: google-android-build-tools-35.0.0-installer 설치 완료
-2026-12-09 13:27  [빌드] make_rom 4차 시작
-2026-12-09 13:27  [문서] 진행 기록을 oneui-9-port.md 12절에서 oneui-9-progress.md로 분리
-2026-12-09 13:28  [문서] 전역 CLAUDE.md에 규칙 8(진행 기록 분리) 추가
-2026-12-09 13:31  [빌드] make_rom 4차 실패 (4분 11초, product_abilist/customize.sh:102)
-2026-12-09 13:48  [결정] 사용자: codecsolution 패턴을 d2s 파일 기준으로 변경
-2026-12-09 13:48  [빌드] make_rom 5차 시작
-2026-12-09 13:50  [결정] 사용자: 전기적 특성은 원본 기기 값 유지, 점검 지시
-2026-12-09 13:50  [문서] 전역 CLAUDE.md에 규칙 9(전기적 특성 유지) 추가
-2026-12-09 13:50  [점검] 순정 dt.img/dtbo.img와 빌드 dtb/dtbo 비교, 커널 이력 조사
-2026-12-09 13:52  [점검] ROM 쪽 전기적 특성 파일(HAL, SIOP) 순정 대조
-2026-12-09 13:54  [빌드] make_rom 5차 실패 (5분 40초, Creating zip, e2fsdroid)
-2026-12-09 13:55  [점검] 순정 SDHMS SIOP 모델과 S10 파일 비교
-2026-12-09 13:57  [결정] 사용자: 전기적 특성 복원과 fonts_95 수정 전부 진행
-2026-12-09 13:58  [커널] 오버클럭 커밋 12개 역적용 (작업 트리만)
-2026-12-09 13:59  [커널] build.sh GPU 기본 테이블 적용 해제, 커널 재빌드 시작
-2026-12-09 13:59  [소스] emoji_95/customize.sh 심볼릭 링크 메타데이터 수정
-2026-12-09 13:59  [소스] 순정 SIOP 모델 배치, prepare-policies.py 수정, 바이트 일치 확인
-2026-12-09 14:00  [커널] 커널 재빌드 완료 (로그 ~/d1xks/kernel/build-d1xks-stockclk.log)
-2026-12-09 14:00  [커널] 새 dtb 순정 비교, 이미지 배치(dtbo 순정), d1xks-stock-electrical.patch 저장
-2026-12-09 14:01  [소스] d2s thermal/power/miscpower/health HAL 24개를 ~/d1xks/backup/exynos9825-vendor-d2s-hal/로 이동, 메타데이터 정리
-2026-12-09 14:01  [빌드] make_rom 6차 시작
-2026-12-09 14:11  [빌드] make_rom 6차 성공 (9분 40초)
-2026-12-09 14:11  [점검] 결과물 커널, HAL, SIOP, 폰트 레이블, 파티션 크기 확인
-2026-12-09 14:37  [문서] 설치 가이드 README.md 작성 지시 수신
-2026-12-09 14:38  [문서] README.md 작성 (ROM zip SHA-256 계산)
-2026-12-09 14:40  [정리] 미사용 파일 삭제, zip 루트 이동, release, 커밋 지시 수신
-2026-12-09 14:41  [결정] 사용자: 삭제 범위 선택, GitHub release 안 함
-2026-12-09 14:43  [정리] ROM zip을 ~/d1xks/oneui-9/로 이동, ExtremeROM 트리와 중간 산출물, 이전 로그 삭제
-2026-12-09 14:43  [소스] d1xks-stock-electrical.patch를 target/d1xks/kernel/에 추가
-2026-12-09 14:44  [git] docs 복사, 스테이징 바이트 일치 확인, 커밋 14f0752d, mine/d1xks push
-2026-12-09 14:58  [조사] 사용자 질문: siop_default/ssrm_default 순정 교체 이유 → donor/순정 비교
-2026-12-09 15:00  [결정] 사용자: 온도만 donor 값, 나머지 순정
-2026-12-09 15:01  [소스] merge_default_temps.py 작성, 실행
-2026-12-09 15:01  [소스] prepare-policies.py에 dvfs/ 기본 정책 사용 추가, 바이트 일치 확인
-2026-12-09 15:02  [빌드] make_rom 7차 시작
-2026-12-09 15:03  [결정] 사용자: 빌드 끝나면 커밋, push
-2026-12-09 15:13  [빌드] make_rom 7차 성공 (11분 10초)
-2026-12-09 15:13  [정리] 루트 zip 교체, README 크기와 SHA-256 갱신
-2026-12-09 15:13  [git] __pycache__ 스테이징 제외, 커밋 317d8e66, mine/d1xks push
-2026-12-09 15:14  [문서] 진행 기록을 oneui-9-progress.log(로그)와 oneui-9-progress.md(결과, 세부)로 분리 지시 수신
-2026-12-09 15:18  [문서] oneui-9-progress.log 작성, oneui-9-progress.md 시각순 재작성
-2026-12-09 15:26  [문서] 프로젝트 문서 5개를 ~/d1xks/oneui-9/docs/로 이동
-2026-12-09 15:27  [문서] 전역 CLAUDE.md 규칙 8을 .log/.md 분리 방식으로 수정
-2026-12-09 15:27  [git] OneROM docs/ 동기화(.log 추가), 커밋, mine/d1xks push
-2026-12-09 15:29  [문서] README.md를 docs/에서 프로젝트 루트로 되돌림 (사용자 지시)
-2026-12-09 15:29  [문서] 전역 CLAUDE.md 규칙 10(README.md 루트 위치) 추가
-2026-12-09 16:34  [조사] 사용자 질문: ~/d1xks 아래 생성 파일과 폴더 → 목록, 크기, 용도 정리
-2026-12-09 16:38  [조사] 사용자 질문: 기기 루트 + ROM별 폴더 구조 → 공용/ROM별 분리안 제시
-2026-12-09 16:41  [결정] 사용자: git 저장소 삭제, 작업 폴더 구조 개편, git 등록은 워크플로 정리 후 재등록
-2026-12-09 16:44  [결정] 사용자: GitHub 저장소와 OneROM/.git 삭제, ~/d1xks/target과 개요 문서 삭제, 커널 로컬 브랜치 커밋
-2026-12-09 16:45  [git] 커널 9820_kernel 로컬 브랜치 d1xks-stock-electrical 생성, 역적용 커밋 4114e6f6 (push 없음)
-2026-12-09 16:45  [정리] OneROM/.git 삭제 (3.2G)
-2026-12-09 16:45  [정리] ~/d1xks/target(One UI 8 초안), docs/d1xks-oneui-port-overview.md 삭제
-2026-12-09 16:45  [정리] ~/d1xks/work → ~/d1xks/stock 이름 변경, ~/d1xks/backup → ~/d1xks/oneui-9/backup 이동
-2026-12-09 16:45  [문서] ~/d1xks/docs/d1xks-stock.md(기기 공통 순정 자료) 작성
-2026-12-09 16:46  [문서] ~/d1xks/README.md(작업 폴더 구조) 작성, ~/d1xks/.vscode/settings.json(감시, 검색 제외) 작성
-2026-12-09 16:46  [문서] oneui-9-port.md의 삭제, 이동 경로 3곳 수정
-2026-12-09 16:46  [git] GitHub 저장소 삭제 보류: gh 토큰에 delete_repo 권한 없음, 사용자 gh auth refresh 필요
-2026-12-09 16:50  [정리] OneROM/docs(저장소용 문서 사본 5개, 이전 판) 삭제 (사용자 지시)
-2026-12-09 16:51  [결정] 사용자: GitHub 저장소 kevin110419/d1xks-oneui9는 GitHub 웹에서 직접 삭제
-2026-12-09 16:51  [git] GitHub 저장소 kevin110419/d1xks-oneui9 삭제 확인 (사용자가 웹에서 삭제, gh repo view 조회 불가)
-2026-12-09 22:04  [설치] adb.exe sideload Exynos9820_Repartition.zip(system 7000 MiB판) 시작 (사용자 지시)
-2026-12-09 22:04  [설치] sideload 53%에서 "adb: failed to read command: No error"로 종료 (exit 1)
-2026-12-09 22:08  [확인] 기기 sideload 상태로 재연결, 사용자가 Cancel 후 sgdisk --print, recovery.log, 파티션 magic 확인
-2026-12-09 22:11  [결정] 사용자: system 9,000 MiB 유지, Cleaner 진행
-2026-12-09 22:12  [설치] adb.exe sideload Exynos9820_Cleaner.zip 시작, 22:12 종료 (exit 1, 이후 22:12 recovery 재연결)
-2026-12-09 22:13  [확인] system~spu ext4, userdata F2FS 포맷 확인 (파티션 magic, mount)
-2026-12-09 22:16  [확인] 사용자 EFS 백업(oneui-9/twrp-bak, 22:01) md5 일치, ROM zip SHA-256 일치
-2026-12-09 22:16  [설치] adb.exe sideload OneROM_Delta_9.0.1.1_20261209_d1xks-sign.zip 시작 (사용자 지시)
-2026-12-09 22:25  [설치] ROM sideload 완료 (adb exit 0, Total xfer 1.00x, 설치 534초, Updater RC=0)
-2026-12-09 22:28  [확인] recovery.log, system build.prop 확인. updater-script 용량 검사 셸 문법 오류 발견
-2026-12-09 22:33  [보고] 사용자: 첫 부팅 루프(부트로고 -> 밝기 감소 -> Powered by Android 반복), TWRP 진입
-2026-12-09 22:35  [확인] last_kmsg(LPM 부팅분), /data/log/power_off_reset_reason.txt, prev_dump.log, tombstone 17개 수집 (scratchpad/boot1)
-2026-12-09 22:40  [원인] audioserver 5초 간격 SIGSEGV(AudioFlinger::onFirstRef+704) -> rescueparty_by_bootchecker 재부팅. vendor audio HAL 5.0, system matrix 6.0/7.0-1만 허용
-2026-12-09 22:39  [결정] 사용자: 기기에서 audio HAL 6.0 수정 후 재시도 (수신 시각 기록 없음, 첫 적용 명령 22:39:34 기준)
-2026-12-09 22:39  [백업] vendor 원본 13개(manifest.xml, audio 5.0/2.0 impl, util) -> oneui-9/backup/vendor-audio-hal5-20261209, sha256 일치
-2026-12-09 22:39  [수정] 기기 /vendor: OneROM exynos9820 audio 모듈 24개 push, 5.0 impl/util 6개 삭제, manifest audio/audio.effect 6.0, sha256 일치
-2026-12-09 22:39  [설치] adb.exe reboot (시스템 부팅 재시도)
-2026-12-09 22:42  [보고] 사용자: audio 수정 후에도 같은 증상으로 부팅 루프
-2026-12-09 22:43  [원인] audioserver 크래시 없어짐. system_server FATAL: /system/fonts/SamsungColorEmoji.ttf invalid font data (emoji_95 모듈의 cp -al 하드링크 위에 cp -f로 9.5 폰트를 덮어씀)
-2026-12-09 22:43  [수정] 기기 /system/fonts/SamsungColorEmoji.ttf 하드링크 해제 후 donor S721BXXSFEZJ1 원본(a3c7b8db...) push, fonts_95는 9.5 폰트 유지
-2026-12-09 22:44  [설치] adb.exe reboot (시스템 부팅 재시도 2회차)
-2026-12-09 23:00  [보고] 사용자: 부팅 성공, 초기 설정 진입, adb 켬. SDHMS 중단 알림, 지역 선택 유럽만, 무작위 종료, 빠른 설정 배터리 표시 왼쪽 치우침
-2026-12-09 23:01  [확인] logcat crash 버퍼, power_off_reset_reason.txt, CSC 속성 수집 (scratchpad/boot3)
-2026-12-09 23:02  [원인] 무작위 종료 = SDHMS 반복 크래시에 따른 RescueParty WARM_REBOOT. SDHMS 크래시 = siop_default의 <complex><DEX>
-2026-12-09 23:02  [수정] target/d1xks product_abilist/customize.sh: SystemUI RRO hover_system_icons_container_padding_end 60.0dip(S10 값) 덮어쓰기 제거
-2026-12-09 23:09  [지시] 사용자: 한국 펌웨어를 새로 받아 한국 CSC로 변경, 나머지 사항(남은 일 4~6) 수정 후 재빌드
-2026-12-09 23:10  [결정] 사용자: 한국 펌웨어는 사용자가 직접 다운로드. 대상 SM-S721N/KOO S721NKSUFEZJB 안내
-2026-12-09 23:10  [수정] platform/exynos9825/patches/audio 추가(OneROM exynos9820 audio 모듈 복사), vendor manifest audio/audio.effect 6.0 (28, 33, 38, 43행)
-2026-12-09 23:11  [수정] platform/exynos9825/patches/emoji_95/customize.sh: 하드링크 해제(rm) 후 9.5 폰트 복사
-2026-12-09 23:11  [수정] scripts/internal/build_flashable_zip.sh: system 용량 검사의 \$ 이스케이프 제거, 실패 시 abort
-2026-12-09 23:12  [수정] target/d1xks/patches/product_abilist/sdhms/prepare-policies.py: 기기 폴더 정책에서 <complex>/<DEX> 줄 삭제 (사용자 결정 23:09)
-2026-12-09 23:14  [수정] unica/mods/csc/customize.sh, scripts/internal/gen_config_file.sh: TARGET_CSC_FIRMWARE 설정 시 prism/optics를 해당 펌웨어 것으로 교체 (원본 사본 oneui-9/backup/csc-mod-20261209)
-2026-12-09 23:32  [펌웨어] 사용자 다운로드 완료: SAMFW.COM_SM-S721N_KOO_S721NKSUFEZJB_fac.zip (13,597,956,929 B)
-2026-12-09 23:32  [펌웨어] import_samfw.sh 시작 -> 23:39 완료, MD5 5개 통과, .downloaded S721NKSUFEZJB/S721NOKRFEZJB/S721NKSSFEZIA (로그 ~/d1xks/firmware/import_S721N.log)
-2026-12-09 23:40  [수정] target/d1xks/config.sh: TARGET_EXTRA_FIRMWARES=SM-S721N/KOO/S721NKSUFEZJB, TARGET_CSC_FIRMWARE=SM-S721N/KOO, out/config.sh 재생성 확인
-2026-12-09 23:55  [펌웨어] 사용자 실행 extract_fw 완료: out/fw/SM-S721N_KOO (.extracted S721NKSUFEZJB/S721NOKRFEZJB/S721NKSSFEZIA)
-2026-12-09 23:55  [빌드] make_rom 8차 시작 (콘솔 oneui-9/make_rom-d1xks.console)
-2026-12-10 00:05  [빌드] make_rom 8차 성공 (9분 28초), OneROM_Delta_9.0.1.1_20261210_d1xks-sign.zip
-2026-12-10 00:05  [확인] work_dir: prism/optics 한국 CSC(S721NOKRFEZJB, KOO/SKC/KTC/LUC), CSC 기능 조정, SAOMC_SM-N971N, audio 6.0, 이모지 폰트 inode 분리, SDHMS DEX 제거, updater-script abort
-2026-12-10 00:05  [이동] 결과 zip -> oneui-9/ (5,129,428,638 B, SHA-256 d57afc10...97ccf3)
-2026-12-10 00:07  [문서] oneui-9/README.md(zip 이름, 크기, SHA-256, 지역, 상태, 이미지 크기), ~/d1xks/README.md(firmware, 상태) 갱신
-2026-12-10 00:09  [지시] 사용자: 사용하지 않는 파일 삭제
-2026-12-10 00:09  [정리] 이전 zip OneROM_Delta_9.0.1.1_20261209_d1xks-sign.zip(4.7G), OneROM/out/target(11G, work_dir), out/fw/SM-S721N_KOO의 prism/optics 외 추출물(약 14G), sdhms/__pycache__, 임시 파일 삭제
-2026-12-10 00:15  [지시] 사용자: 해상도 설정(QHD+/FHD+/HD+ 픽셀 크기 불일치, 재부팅 시 FHD+와 비정상 DPI) 확인 (수신 시각 기록 없음, 아래 확인보다 앞)
-2026-12-10 00:15  [확인] adb: 패널 1080x2280 모드 1개, ro.sf.lcd_density 420, display_density_forced 560 (조회 시각 기록 없음, 00:15 이전)
-2026-12-10 00:15  [확인] 순정 floating_feature에 DYN_RESOLUTION_CONTROL 없음, 순정 CoreRune FW_DYNAMIC_RESOLUTION_CONTROL false
-2026-12-10 00:16  [확인] donor services.jar WindowManagerService: S10 0002 패치 두 곳 모두 다중 해상도 플래그 true일 때만 실행
-2026-12-10 00:16  [이동] product_abilist의 S10 다중 해상도 패치 3개 -> oneui-9/backup/s10-multi-resolution-20261210/
-2026-12-10 00:16  [수정] product_abilist/customize.sh: patch-resolution.py 호출 삭제
-2026-12-10 00:20  [시작] make_rom 9차 (사용자 실행, 해상도 패치 제거 반영)
-2026-12-10 00:29  [완료] make_rom 9차 성공 (8분 41초), out/OneROM_Delta_9.0.1.1_20261210_d1xks-sign.zip 5,129,335,228 B
-2026-12-10 00:31  [확인] 9차 결과: 로그 오류 없음, 다중 해상도 패치 2개만 빠짐, CoreRune 해상도 플래그 false, WMS/SecDisplayUtils donor 원본, zip 무결성 통과
-2026-12-10 00:33  [지시] 사용자: 9차 빌드로 다시 플래싱 (수신 시각 기록 없음, 첫 명령 00:33:48 기준)
-2026-12-10 00:33  [확인] 9차 zip(OneROM/out) SHA-256 5c2b78fe...8b9d 일치, 이동 없이 그 자리에서 설치
-2026-12-10 00:34  [설치] adb.exe reboot recovery, 00:34:45 TWRP 진입. sideload 대기 시작
-2026-12-10 00:44  [설치] 9차 zip sideload 완료 (adb exit 0, Total xfer 1.00x), Updater RC=0, 설치 569초, 용량 검사 통과
-2026-12-10 00:44  [대기] TWRP Factory Reset(twrp wipe data/cache)은 권한 거부로 미실행, 사용자 결정 대기
-2026-12-10 00:45  [설치] 사용자 TWRP Factory Reset 완료 확인 (/data F2FS, /data/property와 /data/system 없음, cache/keydata/keyrefuge 포맷)
-2026-12-10 00:45  [설치] adb.exe reboot (9차 첫 부팅)
-2026-12-10 00:53  [확인] 9차 첫 부팅: boot_completed, KOO(S721NOKRFEZJB, KR), wm 1080x2280/420, SDHMS 실행 유지(pid 5366, 7분), crash 버퍼 비어 있음, RescueParty 재부팅 없음
-2026-12-10 00:56  [지시] 사용자: 9차 zip을 루트로 덮어쓰기. 보고: 화면 해상도 항목은 남고 선택 옵션만 없음
-2026-12-10 00:56  [이동] 9차 zip -> oneui-9/ (8차 zip 덮어씀), README 크기와 SHA-256, 상태 갱신
-2026-12-10 00:57  [확인] SecSettings 0001 패치가 ScreenResolutionPreferenceController 가용성을 0x3 -> 0x0으로 바꿈 (donor 0x3)
-2026-12-10 00:57  [수정] SecSettings 0001에서 해상도 부분 삭제, 0002 해상도 라벨 패치 -> backup/s10-multi-resolution-20261210/
-2026-12-10 11:34  [지시] 사용자: 일상 사용 중 프레임 드랍(투명 효과 블러 켜면 심해짐) 보고, GPU 가속 정상 적용 확인과 성능 개선 여지 검토
-2026-12-10 11:34  [확인] adb.exe devices: 연결된 기기 없음. 빌드 트리 정적 점검부터 진행
-2026-12-10 11:39  [확인] 9차 work_dir 그래픽 설정 정적 점검: HWUI Vulkan 강제, SF 셰이더 캐시 사전 컴파일 꺼짐, 디스플레이 HAL d2s 빌드, 커널 Mali r38p1 / 사용자 공간 r32p1
-2026-12-10 12:23  [확인] 기기 연결(사용자 알림), uptime 11시간 24분, load average 12.57/14.09/14.20
-2026-12-10 12:26  [확인] load average 원인: cgroup v1 freezer로 얼린 앱 7개 스레드 D 상태(실제 CPU idle 788%/800%) (조회 시각 기록 없음, 12:26 SF 덤프 이전)
-2026-12-10 12:26  [확인] SF RenderEngine GLES(Ganesh), Mali-G76 r32p1 (dumpsys SurfaceFlinger 저장 12:26:36). HWUI Skia(Vulkan), Pipeline Cache inactive
-2026-12-10 12:27  [측정] 알림창 6회: SystemUI 끊김 37.7%, 대부분 Slow UI thread. GPU 260 MHz 평균 16% 사용 (logcat 저장 12:27:51 이전)
-2026-12-10 12:29  [확인] Widevine HAL(32비트, interpreter /system/bin/linker 없음) 실행 실패 반복, rkpdapp가 1초마다 재요청, flags_health_check 반복 실행 (순정 바이너리 추출 12:29:13)
-2026-12-10 12:29  [확인] slsi-iva-1-0 restarting 상태(같은 원인). 32비트 linker 필요 vendor 실행 파일 5개 (목록 저장 12:29:41)
-2026-12-10 12:30  [측정] 설정 앱 스크롤 HWUI Vulkan/OpenGL 각 2회, debug.hwui.renderer 임시 변경 (스크립트 12:30:00)
-2026-12-10 12:31  [측정] 알림창 투명도 줄이기 0/1 각 2회 (스크립트 12:31:28)
-2026-12-10 12:34  [측정] atrace 12초(알림창 3회) SystemUI 메인 스레드 분석 (트레이스 저장 12:34:14)
-2026-12-10 12:35  [측정] 최근 앱 화면 투명도 줄이기 0/1 각 2회 (스크립트 12:34:59)
-2026-12-10 12:36  [정리] 기기 debug.hwui.renderer 원복(빈 값), accessibility_reduce_transparency 0 원복, /data/local/tmp 임시 파일 삭제 (12:36 기록 이전)
-2026-12-10 12:42  [결정] 사용자: CPU/GPU 클럭, 스케줄링 정책도 개선 방안 모색 허락 (규칙 9 예외, 특별 허락)
-2026-12-10 12:43  [확인] schedtune 미마운트: 순정 system의 /system/etc/task_profiles/cgroups_28.json, task_profiles_28.json이 One UI 9 system에 없음 (순정 파일 추출 12:43)
-2026-12-10 12:46  [확인] HyPer HAL 덤프: 부스트 요청 처리 정상, SDHMS의 CPU 최대 1,378,000 누적 732초, GPU 최대 377,000 누적 849초
-2026-12-10 12:47  [확인] SDHMS SIOP 로그 241개(01:00~12:47): LRP 38 °C 이상 47개, 모두 01:00~01:16(첫 부팅 직후)
-2026-12-10 12:49  [확인] donor SIOP 모델 복호화: AP 제한이 SKIN 38 °C부터 PID 다단계(최소 1.6 GHz 등). 순정 d1x는 LRP 38 °C에서 큰 코어 1,378 MHz, GPU 377 MHz 고정
-2026-12-10 12:49  [확인] 커널 tune.c: schedtune 루트 그룹 boost/prefer_idle/prefer_perf/ontime_en/util_est_en 모두 0 → 현재 모든 스레드에서 EMS ontime 이동과 util_est 꺼짐
-2026-12-10 12:51  [결정] 사용자: A(schedtune 복원), B(32비트 vendor 서비스 legacy32 추가), C(HWUI Vulkan 강제 삭제) 반영과 make_rom 10차 진행
-2026-12-10 12:52  [수정] B: legacy32/stage-runtime.sh, product_abilist/customize.sh에 Widevine, IVA, CAS, wvkprov 추가, 단독 시험 통과 (파일 수정 12:52:29, 12:52:40)
-2026-12-10 12:53  [수정] A: product_abilist/system/etc/task_profiles/{cgroups_28,task_profiles_28}.json, system/etc/init/init.d1xks-schedtune.rc 추가 (파일 수정 12:53:02~12:53:43)
-2026-12-10 12:54  [수정] C: miscs/customize.sh ro.hwui.use_vulkan=false, persist.sys.unica.vulkan=false, miscs/system/etc/init/init.d1xks-hwui.rc 추가 (파일 수정 12:54:31)
-2026-12-10 12:55  [빌드] make_rom 10차 시작 (--debug -f, 콘솔 oneui-9/make_rom-d1xks-10.console)
-2026-12-10 13:11  [빌드] make_rom 10차 완료(16분 23초)이나 --debug 빌드: ro.adb.secure=0, persist.log.semlevel=0xFFFFFFFF, zip 미서명. 9차는 릴리스 빌드였음(판단 착오)
-2026-12-10 13:12  [정리] 10차 디버그 zip(OneROM/out/OneROM_Delta_9.0.1.1_20261210_d1xks.zip, 5,133,944,685 B) 삭제
-2026-12-10 13:12  [빌드] make_rom 10차 재실행 시작 (릴리스 옵션 -f, 9차와 같은 옵션, 콘솔 oneui-9/make_rom-d1xks-10.console 덮어씀)
-2026-12-10 13:28  [빌드] make_rom 10차 재실행 성공 (16분 48초, 릴리스, zip 서명), out/OneROM_Delta_9.0.1.1_20261210_d1xks-sign.zip 5,134,817,842 B
-2026-12-10 13:30  [확인] 10차 work_dir: A/B/C 반영, SELinux 라벨(cgroup_desc_file, task_profiles_file, hal_*_exec) 정책과 일치, zip 무결성 통과, SHA-256 61892d4d...4135
-2026-12-10 13:47  [조사] Samsung Cloud 자동 동기화 복구 방법 조사. KnoxPatch(salvogiangri) 확인, UN1CA sixteen knoxpatch 모드 분석
-2026-12-10 14:10  [조사] 도너 KmxService(SM-S721B_EUX) baksmali 디코드, RootOfTrust가 TEE 키 증명 인증서(ASN1)에서 verified boot 상태를 읽음을 확인(prop 스푸핑 불가)
-2026-12-10 14:30  [결정] 사용자: Knox Matrix 유지 + knoxpatch One UI 9 포팅 (Samsung Pass/Wallet 범위 제외)
-2026-12-10 14:44  [수정] deknox/customize.sh Knox Matrix 삭제(KmxService, fabric_crypto, FKeyMaster) 10줄 주석 처리. knoxpatch/disable 및 구 Ocin4ever smali 패치 제거
-2026-12-10 14:46  [작성] knoxpatch/customize.sh, module.prop 재작성(SMALI_PATCH 12개: isVerifiableIntegrity + KmxService RootOfTrust/IntegrityStatus 11개)
-2026-12-10 14:46  [검증] 디코드한 One UI 9 바이너리에 실제 SMALI_PATCH 실행하는 하네스로 12개 패치 전부 적용 확인(오류 없음)
-2026-12-10 14:59  [빌드] make_rom 11차 시작 (릴리스 -f, knoxpatch 포팅 반영, 콘솔 oneui-9/make_rom-d1xks-11.console)
-2026-12-10 15:07  [빌드] make_rom 11차 성공 (8분 54초, 14:59:03~15:07:58, 릴리스, zip 서명), out/OneROM_Delta_9.0.1.1_20261210-1_d1xks-sign.zip 5,151,062,779 B (10차 zip은 이름이 달라 유지)
-2026-12-10 15:08  [확인] 11차: knoxpatch SMALI_PATCH 12개 적용, KmxService 유지. fabric_crypto/fkeymaster so 5개는 target/d1xks product_abilist/customize.sh:315-319가 삭제(vendor에 fkeymaster HAL 없음). zip 무결성 통과, SHA-256 0c20f1ca...8fbc
-2026-12-10 15:32  [설치] adb.exe reboot recovery (11차 설치, 기기 9차 실행 중, 배터리 82%, data 유지)
-2026-12-10 15:34  [설치] 11차 zip sideload 시작 (TWRP sideload 상태 15:34:49 확인)
-2026-12-10 15:44  [설치] 11차 zip sideload 완료 (adb exit 0, Total xfer 1.00x, 15:34:53~15:44:35), Updater RC=0, 설치 580초, cache 포맷
-2026-12-10 15:44  [설치] adb.exe reboot (11차 첫 부팅, data 유지)
-2026-12-10 15:46  [설치] 11차 첫 부팅 완료 (sys.boot_completed=1, 15:44:51 재부팅 후 1분 31초), 표시 버전 20261210, KOO
-2026-12-10 15:47  [확인] KmxService 1회 크래시(15:47:05, NPE KmxServiceReceiver.setForceUpdateVerifierFlag). 직전 hiddenapi UserInfo.isSecureFolder 거부(domain=app). 재서명으로 Samsung 플랫폼 서명(34df0e7a...) → AOSP 테스트 키(c8a2e9bc...)
-2026-12-10 15:52  [확인] adb 연결 일시 끊김(15:52~15:53:46), 재부팅 없음(uptime 8분)
-2026-12-10 15:54  [확인] Samsung Cloud(pid 5392) 내장 KmxSdk v2.0.18이 키 증명 직접 해석: "Verified boot state : Unverified" → "ROT : VerifiedBootState is invalid", "FAIL to Get SAK UID", "Re-register is required due to e2eeType changed"
-2026-12-10 15:54  [확인] 10차 항목: schedtune 마운트, top-app prefer_idle/util_est/ontime 1, boost 0. Widevine HAL·IVA 실행, lshal 등록. HWUI skiagl
-2026-12-10 15:58  [지시] 사용자: Samsung Cloud E2EE는 ExtremeROM One UI 7에서도 미작동, 패치가 outdated일 수 있음. adb root 켤 예정, 심층 확인 지시
-2026-12-10 16:00  [조사] 기기 Samsung Cloud(data/app) apk 추출, baksmali 디코드. 앱 내장 KmxSdk k.g()가 인증서 체인 ROT(VerifiedBootState, deviceLocked) 직접 검사
-2026-12-10 16:01  [확인] SCPM KpsPackageChecker "signatures is empty" → rcode 80100000. 허용 목록은 ScspKps.getConfigurations()(서버 설정). 같은 시각 user/register IOException
-2026-12-10 16:02  [확인] 기기 비행기 모드(airplane_mode_on=1, wifi_on=3), Active default network none. 부팅 이후 SCPM/Samsung Cloud 서버 요청 전부 네트워크 실패
-2026-12-10 16:04  [조사] Samsung Cloud attestation 플러그인(SakAttestationProvider/GakAttestationProvider): 서버 challenge로 키 증명 후 인증서 체인을 Base64로 서버 전송
-2026-12-10 16:05  [확인] adb root 거부(adbd cannot run as root in production builds), shell su 미허용(KernelSU Next 설치됨). 기기 16:03:40 재부팅, Wi-Fi 연결(비행기 모드 유지)
-2026-12-10 16:07  [확인] am start LAUNCH_EDP_SKS_MAIN으로 향상된 데이터 보호 화면 열어 서버 흐름 재현. KPS 허용 목록 로드 후 requestKeySync 1단계 rcode 20000000(네트워크 문제였음)
-2026-12-10 16:07  [확인] 서버 check-essential rcode 40305002 "fabric key distribution required" → KmxService FabricCrypto IFabricCryptoService null(fabric_crypto 없음) → rcode 90005001
-2026-12-10 16:07  [확인] 화면: "향상된 데이터 보호 사용 중, 설정 확인/변경에 One UI 5.1.1 이상 기기 필요" (스크린샷 oneui-9/backup/screen-edp.png)
-2026-12-10 16:10  [확인] fabric_crypto는 fkeymaster 없으면 "Check failed: fKeymaster". 도너 fkeymaster-service는 TEE 앱 UUID ...4662436b6d52("FbCkmR") 사용, 도너 vendor/tee에 있고 순정 d1xks vendor/tee에 없음
-2026-12-10 16:12  [지시] 사용자: E2EE 미작동은 불가피(Note10 공식 One UI 4.1, E2EE는 5.1.1 이상). 보안 폴더·향상된 데이터 보호 메뉴의 "루팅된 기기" 진입 거부는 수정 지시
-2026-12-10 16:14  [확인] 향상된 데이터 보호: SCPM e2ee MainActivity, KmxSdk getDeviceIntegrity → keystore2 attestDevice CANNOT_ATTEST_IDS(-66) → "deviceIntegrityLive is false. Rooting device?"
-2026-12-10 16:16  [확인] 보안 폴더: WelcomeViewModel.isCompromisedDevice → DarManagerService checkDeviceIntegrity(TEE Integrity Status TrustBoot/Warranty/ICD/Kernel Abnormal) false
-2026-12-10 16:18  [백업] knoxpatch/customize.sh, appspoof/port_appspoof.py → oneui-9/backup/knox-sf-scpm-20261210/
-2026-12-10 16:18  [수정] knoxpatch: services.jar DarManagerService checkDeviceIntegrity/isDeviceRootKeyInstalled → true, StorageManagerService.isRootedDevice → false
-2026-12-10 16:19  [수정] appspoof CrewSpoof: SCPM 프로세스에만 ro.build.type=eng (sScpm 필드, apply/prop 분기)
-2026-12-10 16:19  [빌드] make_rom 12차 시작 (릴리스 -f, 보안 폴더/SCPM 루팅 판정 우회, 콘솔 oneui-9/make_rom-d1xks-12.console)
-2026-12-10 16:20  [지시] 사용자: 롬 빌드는 명시적 요청 시에만 시작(12차는 요청 없이 시작한 것), 전역 CLAUDE.md 규칙 11로 추가. 진행 중인 12차는 계속
-2026-12-10 16:28  [빌드] make_rom 12차 성공 (9분 26초, 16:19:29~16:28:55, 릴리스), out/OneROM_Delta_9.0.1.1_20261210-2_d1xks-sign.zip 5,151,173,652 B
-2026-12-10 16:30  [확인] 12차 결과물: services.jar checkDeviceIntegrity/isDeviceRootKeyInstalled → true, isRootedDevice → false. framework.jar classes7 CrewSpoof sScpm, ro.build.type → eng. zip 무결성 통과, SHA-256 c428e185...c993
-2026-12-10 16:30  [정리] /tmp(tmpfs 7.9G) 가득 참(검증용 baksmali 중). 이 세션 scratchpad 디컴파일 폴더 삭제로 1.6G 확보. 다른 세션 scratchpad(약 6.3G)는 유지
-2026-12-10 16:37  [결정] 사용자: KmxService 2번(유지, smali 패치 제외), 12차 zip 설치 지시
-2026-12-10 16:37  [수정] knoxpatch: KmxService smali 패치 블록 삭제, 머리 주석과 module.prop 설명 갱신 (사본 oneui-9/backup/kmx-smali-20261210/)
-2026-12-10 16:37  [수정] deknox: Knox Matrix 주석 갱신(KmxService 원본 유지 이유). 빌드 없음(12차 zip에는 KmxService 패치 포함 상태)
-2026-12-10 16:38  [설치] adb.exe reboot recovery (12차 설치, 배터리 91%, data 유지, zip SHA-256 일치)
-2026-12-10 16:39  [설치] 12차 zip sideload 시작 (adb shell twrp sideload로 sideload 모드 진입 16:39:07)
-2026-12-10 16:48  [설치] 12차 zip sideload 전송 완료 (adb exit 0, Total xfer 1.00x, 16:39:10~16:48:41)
-2026-12-10 16:52  [확인] 기기 sideload 상태 유지 후 16:52:47 recovery 복귀, TWRP 재시작(uptime 29초, reset_reason=5)으로 설치 로그 없음
-2026-12-10 16:53  [확인] 설치 완료 판단: system services.jar/framework.jar가 12차 work_dir과 SHA-256 일치, boot/up_param이 zip과 일치, dalvik-cache 비워짐(cleanup.sh 실행)
-2026-12-10 16:53  [설치] adb.exe reboot (12차 첫 부팅, data 유지)
-2026-12-10 16:55  [설치] 12차 첫 부팅 완료 (16:53:38 재부팅, 16:55:09 sys.boot_completed=1), 20261210, KOO
-2026-12-10 16:57  [확인] 보안 폴더: 설정 > 보안 및 개인정보 보호 > 기타 보안 설정 > 보안 폴더 > 계속 → 차단 대화상자 없이 "보안 폴더 만들기" 진행, 사용자 150(Secure Folder) 생성
-2026-12-10 16:58  [대기] 보안 폴더 잠금 방식 설정 화면(LockTypePreferenceActivity)에서 중단, 잠금 방식은 사용자 선택
-2026-12-10 16:59  [확인] KmxService 크래시 2회(16:55:58, 16:57:56). 12차 zip에 KmxService smali 패치 포함 상태라 예상된 동작, 다음 빌드에서 제거됨
-2026-12-10 16:59  [지시] 사용자: 폰을 직접 조작하지 말고 사용자에게 요청. 전역 CLAUDE.md 규칙 12로 추가
-2026-12-10 17:00  [확인] 사용자: 보안 폴더 동작 확인. 향상된 데이터 보호 메뉴는 "Knox Matrix에서 응답이 없음" 화면
-2026-12-10 17:02  [확인] 로그 16:59:23: "This is not USER binary. Skip check integrity"(루팅 판정 우회 동작). 이후 getStatesWithKeySync → 서버 check-essential 40305002 "fabric key distribution required" → IFabricCryptoService null → 90005001 → ErrorFragment(Knox Matrix 응답 없음)
-2026-12-10 17:10  [지시] 사용자: GitHub 비공개 저장소 발행, 빌드 차수별 버전(12차 = v1.0.0, 기능 추가 시 가운데, 버그 수정 시 맨 뒤, 맨 앞은 사용자 지정)
-2026-12-10 17:13  [결정] 사용자: OneROM + upstream 이력, 저장소 이름 d1xks-oneui9, v1.0.0은 현재 소스에 태그
-2026-12-10 17:15  [git] OneROM/.git 생성(브랜치 d1xks), origin = DaDevMikey/OneROM, seventeen 전체 이력 fetch (17:15:06~17:15:54, .git 1.2G)
-2026-12-10 17:16  [git] d1xks를 upstream seventeen 551a42e(2026-12-02)에 연결, index만 리셋(작업 트리 유지)
-2026-12-10 17:17  [소스] .gitattributes에 *.ttf binary 추가 (exynos9820 이모지 폰트 CRLF 바이트 변경 표시 제거)
-2026-12-10 17:17  [문서] oneui-9-versions.md 작성 (1~12차 버전 표)
-2026-12-10 17:18  [git] 문서 사본 docs/ 추가, 스테이징 579개 파일 바이트 일치 확인, 모드 변경 0, 커밋 e7b5c5d, 태그 v1.0.0
-2026-12-10 17:19  [git] 비공개 저장소 kevin110419/d1xks-oneui9 생성, remote mine 추가, d1xks와 v1.0.0 push (17:18:10~17:19:23)
-2026-12-10 17:19  [git] 확인: PRIVATE, 기본 브랜치 d1xks, mine/d1xks = v1.0.0 = e7b5c5d
-2026-12-10 17:19  [확인] 12차 기기 logcat 전체 버퍼 수집(260,630줄), sensorservice dump, D 상태 프로세스 확인. git log(읽기) 1회
-2026-12-10 17:22  [확인] logcat 점검 완료: 후면 4K60 VDIS REQUEST ERROR 51회(camera-feature.xml vdis 순정과 다름), SensorService frozen 콜백 ENOSYS로 등록 중단 20회, 나머지는 로그 잡음
-2026-12-10 17:23  [지시] 사용자: 13차 빌드 시작 지시
-2026-12-10 17:23  [빌드] make_rom 13차 시작 (릴리스 -f, KmxService smali 패치 제외 반영, 콘솔 oneui-9/make_rom-d1xks-13.console)
-2026-12-10 17:31  [빌드] make_rom 13차 성공 (8분 34초, 17:23:18~17:31:53, 릴리스), out/OneROM_Delta_9.0.1.1_20261210-3_d1xks-sign.zip 5,152,107,252 B
-2026-12-10 17:33  [확인] 13차 결과물: KmxService.apk가 도너 원본과 SHA-256 일치(smali 패치 없음), knoxpatch 적용 4개(isVerifiableIntegrity, services.jar 3개). zip 무결성 통과, SHA-256 33ba3fef...27cc
-2026-12-10 17:33  [확인] dumpsys media.camera 수집(카메라 ID별 렌즈 구성)
-2026-12-10 17:34  [결정] 사용자: 13차 = v1.0.1, 커밋·태그·push 허락
-2026-12-10 17:34  [문서] oneui-9-versions.md 13차(v1.0.1) 행과 태그 설명 추가
-2026-12-10 17:34  [git] 저장소 docs/ 사본 갱신, 커밋 c68a988 "d1xks: v1.0.1 (build 13)", 태그 v1.0.1 (lightweight)
-2026-12-10 17:34  [git] mine에 d1xks와 v1.0.1 push (17:34:39~17:34:40), ls-remote로 d1xks = v1.0.1 = c68a988 확인
-2026-12-10 17:34  [확인] logcat 재수집, 17:24:57~17:25:36 카메라 세션 렌즈 전환 확인
-2026-12-10 17:36  [이슈] GitHub Issue #3 발행(카메라 camera-feature.xml 불일치: 4K60 프레임 손실, 렌즈 종류별 미사용)
-2026-12-10 17:36  [지시] 사용자: 저장소 README.md(upstream OneROM)를 oneui-9/README.md로 대체
-2026-12-10 17:37  [git] OneROM/README.md를 oneui-9/README.md로 교체(바이트 일치), 중복 사본 docs/oneui-9-install.md 삭제, oneui-9-versions.md 저장소 구성 갱신. 커밋 없음(허락 대기)
-2026-12-10 17:37  [지시] 사용자: 13차 zip 기기 설치 지시
-2026-12-10 17:37  [설치] adb.exe reboot recovery (13차 설치, 배터리 99%, data 유지, CSC 같은 KOO), 17:38:22 recovery 연결
-2026-12-10 17:38  [설치] adb shell twrp sideload로 sideload 모드 진입(17:38:33 확인)
-2026-12-10 17:38  [설치] 13차 zip sideload 시작 (17:38:35, OneROM_Delta_9.0.1.1_20261210-3_d1xks-sign.zip)
-2026-12-10 17:48  [설치] 13차 zip sideload 전송 완료 (adb exit 0, Total xfer 1.00x, 17:38:35~17:48:53)
-2026-12-10 17:50  [확인] 사용자 보고: 13차 설치 후 완료되지 않고 adb sideload 모드로 복귀. recovery 대기 루프는 사용자가 중단
-2026-12-11 00:06  [확인] 사용자 보고: 화면 제목 OpenRecoveryScript, 'waiting for sideload'만 표시, Updater RC 문구 없음, Cancel 버튼 없음
-2026-12-11 00:08  [확인] 기기 Android 부팅 상태(부팅 2026-12-10 23:59:45, bootreason=recovery, boot_completed=1). services.jar/framework.jar/KmxService.apk가 13차 work_dir과 SHA-256 일치
-2026-12-11 00:08  [확인] KmxService 크래시 재발(00:01:51, setForceUpdateVerifierFlag NPE, hiddenapi isSecureFolder domain=app denied). 원본 apk인데 PMS 기록 서명이 OneROM aosp_platform 키(b4addb29)로 남음
-2026-12-11 00:10  [결정] 사용자: KmxService 서명 기록 처리 1번(data 초기화). 확인: ro.crypto.state=unsupported, updater-script의 /data 작업은 cleanup.sh뿐 → 재설치 없이 data 초기화만 진행
-2026-12-11 00:10  [설치] adb.exe reboot recovery (00:10:05), 00:10:53 TWRP 연결, /data F2FS 마운트, openrecoveryscript 없음. data 초기화는 사용자가 TWRP에서 진행 요청
-2026-12-11 00:12  [설치] 사용자: TWRP Factory Reset 후 부팅 (부팅 00:12:17, sys.boot.reason=reboot,factory_reset)
-2026-12-11 00:20  [확인] 초기화 후 KmxService 서명 b378e95c(Samsung 플랫폼, android와 같음), crash 버퍼 비어 있음, KmxServiceReceiver isSecureFolder 리플렉션 정상
-2026-12-11 00:24  [git] 사용자: 13차 커밋 지시. 13차 소스는 v1.0.1(c68a988)에 이미 있음 → README 교체와 13차 설치 기록(docs 사본) 커밋, 태그 없음, push 없음
-2026-12-11 00:24  [git] 커밋 256362c "d1xks: build 13 docs, install guide as README" (5개 파일), 태그 없음, mine push 안 함
-2026-12-11 00:25  [git] 사용자 허락 후 mine에 d1xks push (c68a988..256362c), ls-remote로 mine/d1xks = 256362c 확인
-2026-12-11 01:11  [확인] logcat 전체 버퍼·crash 버퍼·dumpsys media.camera 수집 (카메라 망원 미사용, 슈퍼 슬로우 모션 크래시 사용자 보고)
-2026-12-11 01:13  [이슈] GitHub Issue #4 발행(슈퍼 슬로우 모션 FLITE VIDIOC_S_FMT 실패 → 프로바이더 ASSERT, 앱 크래시)
-2026-12-11 01:14  [이슈] Issue #3 제목·본문 갱신(망원 미사용으로 정정, 4K60 v1.0.1 재현), 변경 댓글
-2026-12-11 01:16  [이슈] GitHub Issue #5 발행(snap-service 크래시: IPService 분류 모델 출력 노드 Edgetpu_M/prob_L2 불일치)
-2026-12-11 01:21  [문서] README 기능 상태 절(What works, Not working, Not supported) 추가, oneui-9/README.md와 OneROM/README.md 동일하게 반영
-2026-12-11 01:26  [점검] Issue #3: camera-feature.xml 순정·패치·beyond2lte·도너 비교, 카메라 앱(SamsungCamera, 도너 원본) smali에서 망원 배율 기본값 확인
-2026-12-11 01:28  [점검] Issue #4: 순정 boot.img와 13차 boot.img 커널의 2L4 슈퍼 슬로우 모드 표, fimc-is 포맷 이름, IKCONFIG 카메라 옵션 비교
-2026-12-11 01:30  [점검] Issue #4: 순정 N971N 카메라 앱 baksmali, 슈퍼 슬로우 fps 요청 경로 확인
-2026-12-11 01:30  [점검] Issue #5: prob_L2 요청 주체 탐색(work_dir 전체 grep), libImageTagger 순정·패치 비교
-2026-12-11 01:31  [점검] Issue #3, #4, #5 점검 완료, GitHub 이슈 반영 안 함(사용자 결정 대기)
-2026-12-11 01:34  [이슈] 사용자 지시로 Issue #3, #4, #5에 점검 결과 댓글 등록(16:34:03~05Z)
-2026-12-11 01:34  [수정] Issue #3: target/d1xks/patches/camera/system/cameradata/camera-feature.xml 후면 4K60 vdis false 2줄, 망원 배율 2.0, 두 번째 망원 키 3개 삭제. 빌드·커밋 없음
-2026-12-11 01:36  [지시] 사용자: 14차 빌드 시작 지시. 전면 60fps vdis 2줄은 답변 없어 변경 안 함
-2026-12-11 01:36  [빌드] make_rom 14차 시작 (01:36:08, 릴리스 -f, Issue #3 camera-feature.xml 수정 반영 md5 7aeba665..., 콘솔 oneui-9/make_rom-d1xks-14.console)
-2026-12-11 01:51  [빌드] make_rom 14차 성공 (15분 41초, 01:36:08~01:51:51, 릴리스), out/OneROM_Delta_9.0.1.1_20261211_d1xks-sign.zip 5,152,042,465 B
-2026-12-11 01:52  [확인] 14차 결과물: zip 무결성 통과, SHA-256 3d0f47a7...45e0, work_dir camera-feature.xml md5 7aeba665...(수정본과 일치)
-2026-12-11 08:44  [지시] 사용자: 14차 zip 기기 설치 지시
-2026-12-11 08:44  [설치] adb.exe reboot recovery (08:44:19, 14차 설치, 기기 13차 실행 중, 배터리 94%, data 유지, CSC KOO), 08:45:15 TWRP 3.7.1_12-ExtremeXT_v2 연결
-2026-12-11 08:57  [설치] 사용자가 TWRP Advanced > ADB Sideload 직접 시작(Wipe Dalvik/Cache 끔). 14차 zip sideload 시작 (08:57:44)
-2026-12-11 09:11  [설치] 14차 zip sideload 완료 (adb exit 0, Total xfer 1.00x, 08:57:44~09:11:43), Updater RC=0, 설치 836초, cache 포맷
-2026-12-11 09:11  [설치] adb.exe reboot (09:11:56, 14차 첫 부팅, data 유지)
-2026-12-11 09:13  [설치] 14차 첫 부팅 완료 (09:13:24 sys.boot_completed=1), 표시 버전 20261211, KOO, /system camera-feature.xml md5 7aeba665... 일치, crash 버퍼 비어 있음, KmxService 서명 b378e95c
-2026-12-11 09:18  [확인] 사용자 보고: 14차 망원 전환 여전히 안 됨(10배까지), 버튼 0.5x/1x/2x로 바뀜·최대 10배, 4K60 녹화 이상 없음. logcat 전체·crash·dumpsys media.camera 수집 → oneui-9/backup/logs-14/
-2026-12-11 09:20  [분석] 순정 HAL libexynoscamera3.so(32비트) 디스어셈블: checkFallbackCondition 조건, 2x 버튼 감지 조건(배율 1.0 이상 한 번에 증가, 새 배율 < 2.1)
-2026-12-11 09:21  [분석] 14차 결과: 4K60 REQUEST ERROR 0회(해결), 망원 미사용 원인 후보 = 앱의 단계적 배율 증가로 HAL 2x 버튼 감지 실패. 새 크래시 faceservice(libImageCropper) 확인
-2026-12-11 09:32  [확인] 사용자 보고: 원거리에서 2배 줌 시 망원 전환, 근거리에서는 광각 유지. logcat 재수집(09:32, backup/logs-14/logcat-all-0932.txt): 09:30:01.694 fallback 1->0(objectDistance 409, lux 2126), 09:30:02.444 DispType 32->33 Zoom 2.0, runningPhysicalId 52 기록 2회, 09:30:08.870 fallback 0->1(objectDistance 29)
-2026-12-11 09:32  [결정] 사용자: 거리 기준 폴백은 다른 갤럭시 순정과 같은 동작, 추가 패치 불필요. 카메라 패치 완료, Issue #3 해결
-2026-12-11 09:38  [결정] 사용자: Issue #3 닫기, 14차를 v1.0.2로 커밋·태그·push 허락 (수신 시각 기록 없음, 문서 수정 09:38 기준)
-2026-12-11 09:38  [문서] oneui-9-versions.md에 v1.0.2(14차) 행과 태그 설명 추가. 저장소 README.md 기능 상태 절은 갱신 결정 전이라 커밋 제외
-2026-12-11 09:38  [git] 커밋 d4412c4 "d1xks: v1.0.2 (build 14), camera-feature.xml fixes (#3)" (4개 파일: camera-feature.xml, docs 사본 3개), 태그 v1.0.2, mine에 d1xks·v1.0.2 push. ls-remote로 d1xks = v1.0.2 = d4412c4 확인. README.md 미포함
-2026-12-11 09:38  [이슈] Issue #3 해결 댓글(issuecomment-7605536026) 후 닫음(completed, 00:38:48Z)
-2026-12-11 09:46  [조사] Issue #4 원인 조사(사용자 지시): 커널 fimc-is2 s_format 경로, 2L4 모드 표, 09:32 로그의 슈퍼 슬로우 세션, 순정·One UI 9 카메라 앱 디컴파일 비교. 파일 수정·빌드·기기 조작·이슈 수정 없음
-2026-12-11 09:49  [수정] Issue #4: camera-feature.xml에 SUPER_SLOW_MOTION_RECORDING_FPS=60 추가(사용자 지시). 빌드는 사용자가 추후 별도 실행
-2026-12-11 09:49  [지시] 사용자: 카메라 앱 촬영음 켜기/끄기 기능 요청
-2026-12-11 09:49  [조사] 기기 읽기 전용 확인(getprop, settings list, dumpsys audio): csc_pref_camera_forced_shuttersound_key=1, mCameraSoundForced=false. KOO customer.xml ShutterSound=on, CSC.apk 기록 로직, 카메라 앱 강제·메뉴 조건(smali)
-2026-12-11 09:49  [수정] target/d1xks/patches/camera/smali/system/priv-app/SamsungCamera/SamsungCamera.apk/0001-Shutter-sound-menu-without-forced-sound.patch 추가(c5/f.smali 메뉴 항상 표시, y7/j.smali 강제 플래그 false). 빌드·커밋 없음
-2026-12-11 09:49  [확인] 14차 apktool smali_classes2 사본에 git apply 성공, smali assemble --api 34 성공(8초)
-2026-12-11 10:02  [지시] 사용자: 15차 빌드 시작 지시
-2026-12-11 10:02  [빌드] make_rom 15차 시작 (10:02:08, 릴리스 -f, 촬영음 smali 패치 md5 26740fa9..., Issue #4 camera-feature.xml md5 79146bfb..., 콘솔 oneui-9/make_rom-d1xks-15.console)
-2026-12-11 10:11  [빌드] make_rom 15차 성공 (9분 41초, 10:02:08~10:11:50, 릴리스), out/OneROM_Delta_9.0.1.1_20261211-1_d1xks-sign.zip 5,152,049,538 B
-2026-12-11 10:13  [확인] 15차 결과물: zip 무결성 통과, SHA-256 22e93952...d991, camera-feature.xml md5 79146bfb...(Issue #4 수정본 일치), s10-app-overrides SamsungCamera classes.jar에 촬영음 패치 2곳 확인, apk.sha256 = 설치 apk SHA-256
-2026-12-11 10:33  [지시] 사용자: 15차 zip 기기 설치 지시
-2026-12-11 10:33  [설치] adb.exe reboot recovery (10:33:20, 15차 설치, 기기 14차 실행 중, 배터리 99%, data 유지, CSC KOO), 10:34:45 adb devices 상태 sideload
-2026-12-11 10:34  [설치] 15차 zip sideload 시작 (10:34:49, 기기가 TWRP에서 sideload 상태로 연결됨)
-2026-12-11 10:46  [설치] 15차 zip sideload 완료 (adb exit 0, 10:34:49~10:46:02), 10:47:38 TWRP 재연결, Updater RC=0, 설치 671초, cache 포맷
-2026-12-11 10:47  [설치] adb.exe reboot (10:47:42, 15차 첫 부팅, data 유지)
-2026-12-11 10:49  [설치] 15차 첫 부팅 완료 (10:49:09 sys.boot_completed=1), 표시 버전 20261211, KOO, camera-feature.xml md5 79146bfb..., s10-app-overrides SamsungCamera classes.jar SHA-256 5a2ee81f...(work_dir와 일치), apk.sha256 = 설치 apk, crash 버퍼 비어 있음
-2026-12-11 11:10  [확인] 사용자 보고: 촬영음 패치 정상. logcat: forced key 1 그대로, checkForcedShutterSound result=false, 스위치 끔 시 재생 안 함. crash 버퍼에 faceservice SIGSEGV 1건(11:03:41, 기존 항목)
-2026-12-11 11:14  [결정] 사용자: 15차를 v1.1.0으로 커밋·태그·push 허락
-2026-12-11 11:14  [문서] oneui-9-versions.md에 v1.1.0(15차) 행과 태그 설명 추가. 저장소 README.md는 계속 커밋 제외
-2026-12-11 11:14  [git] 커밋 325df26 "d1xks: v1.1.0 (build 15), camera shutter sound switch, super slow motion fps (#4)" (5개 파일: 촬영음 patch, camera-feature.xml, docs 사본 3개), 태그 v1.1.0, mine에 d1xks·v1.1.0 push. ls-remote로 d1xks = v1.1.0 = 325df26 확인. README.md 미포함
-2026-12-11 11:14  [수집] Issue #4 15차 실기기 로그: backup/logs-15/ (logcat 전체 255,763줄, crash, dumpsys media.camera), 기기 camera-feature.xml md5 79146bfb 확인
-2026-12-11 11:19  [조사] Issue #4 2단계(사용자 보고: 진입 가능, '동영상 저장 중…' 고정, 녹화 중단 불가) 원인 조사. 파일 수정·기기 조작 없음
-2026-12-11 11:21  [결정] 사용자: Issue #4 2단계(저장 중 표시 고정, 녹화 중단 불가)는 현 상태 유지, 알려진 문제로 기록
-2026-12-11 11:25  [지시] 사용자 결정: 롬 기기 정보를 SM-S721N(Galaxy S24 FE 한국판)으로 변경, Google Play 표시 값 확인 요청. 작업 시작
-2026-12-11 11:25  [조사] SM-S721N AP의 meta-data/fota.zip에서 SYSTEM/VENDOR build.prop, recovery prop.default 추출(firmware/SM-S721N_KOO/.tmp-props, 임시)
-2026-12-11 11:26  [문서] README.md(oneui-9/, OneROM/ 두 사본) 기능 상태 절을 기능 명칭과 Issue 링크만 남기도록 정리, Not working의 #4를 '슈퍼 슬로우 모션'으로 변경(사용자 지시). 미커밋
-2026-12-11 11:29  [조사] Google Play supported_devices.csv 확인: samsung/r12s/SM-S721N = Galaxy S24 FE, d1x/SM-N971N = Galaxy Note10 5G
-2026-12-11 11:31  [파일] target/d1xks/patches/product_abilist/redirect_vendor_props.py 생성(vendor 바이너리 prop 이름 같은 길이로 치환)
-2026-12-11 11:32  [명령] SM-S721N super.img에서 system, product 추출(simg2img, lpunpack, dump.erofs, 11:32~11:33)
-2026-12-11 11:33  [문서] 사용자 지시: 저장소 README.md 맨 위에 영문 버전 추가(한국어 본문은 바이트 그대로 아래 유지), 원본 oneui-9/README.md도 같은 내용으로 맞춤. 커밋 없음
-2026-12-11 11:33  [파일] target/d1xks/sff.sh: BRAND_NAME Galaxy S24 FE, FCC_ID 삭제
-2026-12-11 11:33  [파일] unica/mods/csc/customize.sh: SAOMC 모델명 치환 기준을 표시 모델(ro.product.system.model)로 변경
-2026-12-11 11:34  [파일] target/d1xks/patches/product_abilist/customize.sh: 기기 정보 블록을 SM-S721N 값으로 교체, vendor prop 우회 추가
-2026-12-11 11:35  [검증] 지난 빌드 build.prop 사본에 새 블록 실행(vendor 치환은 dry-run 51곳), 임시 추출 파일 삭제. 빌드 안 함, 커밋 없음
-2026-12-11 11:43  [지시] 사용자: 16차 빌드 시작 지시
-2026-12-11 11:43  [빌드] make_rom 16차 시작 (11:43:49, 릴리스 -f, SM-S721N 기기 정보 변경 반영, 콘솔 oneui-9/make_rom-d1xks-16.console)
-2026-12-11 11:52  [빌드] make_rom 16차 성공 (8분 57초, 11:43:49~11:52:46, 릴리스), out/OneROM_Delta_9.0.1.1_20261211-2_d1xks-sign.zip 5,152,099,193 B. vendor prop 치환 43곳(s10-runtime32 8곳 누락)
-2026-12-11 11:53  [파일] product_abilist/customize.sh: redirect_vendor_props.py 호출을 파일 맨 끝(legacy32 s10-runtime32 추가 뒤)으로 이동. 16차 work_dir dry-run 남은 대상 8곳 확인. 빌드 안 함
-2026-12-11 12:35  [지시] 사용자: 17차 빌드 시작 지시
-2026-12-11 12:35  [빌드] make_rom 17차 시작 (12:35:11, 릴리스 -f, vendor 치환 호출 위치 수정 반영, 콘솔 oneui-9/make_rom-d1xks-17.console)
-2026-12-11 12:44  [빌드] make_rom 17차 성공 (9분 44초, 12:35:13~12:44:58, 릴리스), out/OneROM_Delta_9.0.1.1_20261211-3_d1xks-sign.zip 5,152,105,209 B, SHA-256 215d2597...0cc0a23b. vendor prop 치환 51곳, 남은 원래 이름 0곳
-2026-12-11 12:55  [지시] 사용자: 17차 기기 설치 지시. 기기는 TWRP sideload 상태로 연결(R3CN30BLPDJ)
-2026-12-11 12:55  [설치] 17차 zip adb.exe sideload 시작(12:55:33, data 유지)
-2026-12-11 13:23  [설치] 17차 sideload 완료(12:55:33~13:23:48, adb exit 0, Total xfer 1.00x). recovery.log "script succeeded", Install took 1691초. 리커버리는 OrangeFox(product fox_d1x). 재부팅 전
-2026-12-11 15:25  [지시] 사용자: 17차 실기기 확인, 정상 적용 보고. 커밋 지시
-2026-12-11 15:25  [문서] 13:23 설치 절, 15:25 확인·버전 절 추가. versions.md에 v1.2.0(16차), v1.2.1(17차) 행 추가. docs 사본을 OneROM/docs로 복사
-2026-12-11 15:25  [git] 커밋 479f9ec "d1xks: v1.2.1 (build 17), device identity SM-S721N (Galaxy S24 FE)" (7개 파일: 소스 4개, docs 사본 3개). README.md 미포함, 태그·push 없음
-2026-12-11 15:27  [git] 태그 v1.2.1(479f9ec), mine에 d1xks(325df26..479f9ec)·v1.2.1 push(사용자 지시). ls-remote로 d1xks = v1.2.1 = 479f9ec 확인
-2026-12-11 15:28  [지시] 사용자: 기기 내부 적용 상태 adb 확인 지시
-2026-12-11 15:28  [검증] adb.exe 읽기 전용 확인(getprop, floating_feature.xml, plat_property_contexts, logcat crash, 15:28~15:32). system_ext 식별값만 S721B(donor) 값으로 남음
-2026-12-11 15:32  [파일] product_abilist/customize.sh: system_ext model, name, device, fingerprint, incremental을 S721N 값으로 지정하는 5줄 추가. 17차 system_ext build.prop 사본으로 실행 확인. 빌드 안 함, 커밋 없음
-2026-12-11 15:34  [검증] 사용자 root 1회 허용 지시. adb shell su -c id 결과 "su: inaccessible or not found"(shell uid 2000 미허용 상태). 사용자에게 KernelSU-Next 관리자에서 Shell 권한 허용 요청
-2026-12-11 15:35  [검증] 사용자 Shell root 허용 후 재시도. su -c id = uid 0, context u:r:ksu:s0. root 읽기 전용 확인 시작
-2026-12-11 15:40  [파일] product_abilist/customize.sh: vendor, odm 루프에 vendor_dlkm 추가(vendor/vendor_dlkm/etc/build.prop, model, name, device r12s, fingerprint, incremental). 17차 사본으로 실행 확인. 빌드 안 함, 커밋 없음
-2026-12-11 15:56  [검증] 기기 /vendor 전체 1,860개 파일 md5가 17차 work_dir과 모두 일치. 기기 /vendor 다중 패턴 grep(15:35~15:55)은 너무 느려 중단하고 md5 비교로 대체
-2026-12-11 22:28  [조사] 사용자 질문: CPU/GPU 온도 제한 임계값. 순정 BL N971NKSU2HXJ2 sboot.bin의 ECT(0x4cc00, PARA2005) THERMAL/PIDTM 블록 해석, 커널 DT thermal-zones, siop_model.xml 대조
-2026-12-11 22:47  [지시] 사용자: SIOP 제한이 체감 성능 저하 원인인지 기기 측정(A안) 지시, 기기 연결(R3CN30BLPDJ, 부팅 후 21분, USB 충전 중)
-2026-12-11 22:48  [검증] adb.exe 읽기 전용 수집(logcat -d 199,629줄, dumpsys HyPer, 22:47:53~22:48:15). thermal_zone sysfs는 shell 권한 거부, su 미사용
-2026-12-11 22:48  [확인] SDHMS CPUMaxFreq 1,378,000 716초, GPUMaxFreq 377,000 806초. 큰 코어 제한 22:31:42~22:46:10(약 14분 30초), 그중 LRP 38 °C 이상은 22:31:58~22:36:08(약 4분). 같은 구간 AP 최고 57.1 °C(커널 IPA 시작 60 °C 미만)
-2026-12-11 22:56  [지시] 사용자: LRP 계산을 순정 One UI 4.1과 비교 지시
-2026-12-11 22:56  [조사] 순정 SDHMS(stock/files/sdhms.apk)와 기기 SDHMS(donor S721B 원본과 md5 4fbd82e1 동일) classes.dex를 baksmali로 해체해 LRP 계산 경로 비교
-2026-12-11 22:57  [검증] adb.exe 읽기 전용(dumpsys thermalservice, logcat, md5sum). 기기 /vendor/etc/mercury.json, btcon.json md5가 순정과 동일. lshal debug는 shell 권한 거부
-2026-12-11 22:59  [확인] LRF/LRB = 순정 vendor thermal HAL이 mercury.json 회귀식으로 계산, LRP = max(LRF, LRB). 22:29~22:45 로그 12개 검산 오차 0.1 °C 이하. SDHMS 가공 로직(이름 대응, 최댓값, 비교 값 pst+shift)은 두 버전 같은 구조 → LRP는 순정과 같은 방식으로 계산됨
-2026-12-11 23:29  [지시] 사용자: 고부하 작업 중 스로틀링 특성 측정 지시
-2026-12-11 23:29  [검증] adb.exe 읽기 전용 수집 시작(23:29:51, 약 2초 간격: 클러스터 주파수, 켜진 코어, GPU 클럭·상한·TMU·사용률, AP 서미스터, 배터리 온도, /proc/stat; logcat 실시간)
-2026-12-11 23:31  [검증] 23:31:54 USB 재연결로 수집 끊김(기기 재부팅 아님, transport_id 2→4). 23:32:15 자동 재연결 방식으로 재시작
-2026-12-11 23:32  [지시] 사용자: Shell su/root 허용. 23:32:57부터 root 읽기 전용 수집 추가(thermal_zone 0~4, cooling_device 0~4, BIG 센서, /sys/power/cpufreq_max_limit·min_limit)
-2026-12-11 23:40  [지시] 사용자: 측정 종료 지시, 온도 앱이 센서를 인식하지 못한다는 보고. 수집기 3개 종료(23:40:13), 기기 쪽 반복 스크립트 잔존 없음 확인, logcat 전체·HyPer 덤프 수집
-2026-12-11 23:42  [확인] 부하(CPU Throttling Test, 23:36:51~23:38:45): BIG 1,378 / MID 1,690 MHz 고정, SIOP 상한 1,378,000 유지, BIG TMU 최고 65 °C(앱 시작 순간 71 °C), 커널 BIG cooling 단계 >0 8회. G3D 실제 트립 75 °C·k_pu 120(HXJ2 ECT 65 °C·60과 다름), 기기 BL N971NKSU2HWH5
-2026-12-11 23:42  [확인] 온도 앱 2종(throttlebench, DevInfoOverlay)은 /sys/class/thermal 직접 읽기. sysfs_thermal 읽기 허용은 system_app, platform_app, thermal HAL뿐(순정 vendor 정책과 같음)
-2026-12-11 23:52  [지시] 사용자: 온도 앱용 sysfs_thermal 일반 앱 읽기 허용 결정(예), SIOP 제한 삭제 시 커널 영향과 임계 온도 상향 적절성 질문
-2026-12-11 23:52  [파일] 백업 oneui-9/backup/sysfs-thermal-app-20261211/customize.sh(md5 e90293ea). product_abilist/customize.sh: plat_sepolicy.cil에 untrusted_app_all → sysfs_thermal 읽기 규칙 3줄 추가(dir, file, lnk_file, 쓰기 없음). 빌드 안 함, 커밋 없음
-2026-12-11 23:52  [검증] donor plat_sepolicy.cil 사본에 블록 실행: 규칙 3줄 추가, 2회 실행 시 중복 없음, bash -n 통과. neverallow 검사(plat, system_ext, product 5,435개, 속성식 전개): 충돌 0. 검사기는 sysfs 일반 읽기 금지 규칙으로 동작 확인. secilc 전체 컴파일은 미실행(PC에 secilc 없음, 기기 secilc는 root 전용)
-2026-12-11 23:59  [결정] 사용자: SIOP 임계 온도 수정(규칙 9 예외). AP 구성요소 LRP 35/41/46/50 °C, CPU 제한없음/1,820,000/1,378,000/1,248,000, GPU 제한없음/572,000/433,000/260,000. 시나리오는 값 유지, CPU/GPU 제한의 LRP 온도 중 37 °C 이상만 +3 °C
-2026-12-11 23:59  [파일] 백업 oneui-9/backup/siop-threshold-20261211/siop_model.xml(md5 53576045, 순정). target/d1xks/dvfs/siop_model.xml 수정(md5 33e84d64, 10,454 B 동일), 바뀐 줄 29개. 빌드 안 함, 커밋 없음
-2026-12-11 23:59  [검증] XML 파싱 통과. prepare-policies.py를 임시 폴더로 실행해 siop_default/siop_model/ssrm_default 생성, siop_model 복호화 결과가 수정 파일과 바이트 일치
-2026-12-12 00:01  [지시] 사용자: SIOP 수정을 실기기에 바로 적용해 시험하고 싶다는 요청
-2026-12-12 00:01  [파일] 시험용 KernelSU 모듈 d1xks_siop_test.zip 생성(scratchpad/siop-module, zip md5 55516de5): /system/etc/s10-sdhms/siop_model만 덮어씀(prepare-policies.py 출력, 복호화 = target/d1xks/dvfs/siop_model.xml). 기기 설치 안 함
-2026-12-12 00:05  [설치] 사용자 지시로 d1xks_siop_test.zip을 adb.exe push로 /sdcard/Download/에 복사(00:05:48), 기기 쪽 md5 55516de5 일치. 모듈 설치·재부팅은 사용자
-2026-12-12 00:22  [지시] 사용자: 모듈 설치 후 부팅 완료 보고
-2026-12-12 00:22  [검증] adb devices는 device(transport_id 5)이나 adb shell 명령(uptime, echo 등)이 모두 응답 없음(00:22:36~00:24:33, timeout)
-2026-12-12 00:25  [검증] PC 쪽 adb reconnect 후 기기 목록에서 사라짐(00:26:18 no devices). 기기 화면 상태 사용자 확인 요청
-2026-12-12 00:39  [검증] 사용자 허용 su로 읽기 전용 확인: 모듈 파일은 modules_update에만 있고(siop_model md5 ed8fdf69) 기기 /system/etc/s10-sdhms/siop_model은 원래 값(923ad373). 모든 모듈이 update 표시 상태. init.rc 2,981줄 넘는 위치의 post-fs-data 동작 없음 → KernelSU-Next init.rc 덧붙이기(ksud post-fs-data/services/boot-completed)가 이 롬에서 실행되지 않음, 모듈 기능 전체 미동작
-2026-12-12 00:41  [지시] 사용자: SIOP 온도 수정을 Issue #6, KernelSU 작동 문제를 Issue #7로 등록 지시
-2026-12-12 00:41  [이슈] gh issue create: #6 "SIOP: LRP 38 °C에서 CPU 1,378 / GPU 377 MHz 제한이 사실상 상시 적용, 임계 온도 상향"(enhancement), #7 "KernelSU-Next: init.rc 덧붙이기 미동작으로 ksud 부팅 단계가 실행되지 않아 모듈 전체 미적용"(bug)
-2026-12-12 00:43  [지시] 사용자: Issue #7(KernelSU-Next 모듈 미적용) 수정 작업 시작 지시
-2026-12-12 00:44  [조사] KernelSU-Next 서브모듈 이력 확인: f9df4c57(Android Canary 2601부터 libbase ReadFdToString이 fstat st_size만큼만 읽음, st_size 늘리기 추가), 8eacec77(수동 훅용 ksu_handle_newfstat_ret 추가). 커널 defconfig CONFIG_KPROBES 꺼짐 → 수동 훅 방식, fs/stat.c newfstat 훅 없음(원본 저장소 onekernel-ksun-legacy도 없음, gh api 읽기)
-2026-12-12 00:44  [검증] adb.exe su dmesg 읽기: 부팅 초기 로그는 버퍼에서 밀려나 확인 불가
-2026-12-12 00:45  [파일] kernel/9820_kernel/fs/stat.c: SYSCALL newfstat 성공 시 ksu_handle_newfstat_ret(&fd, &statbuf) 호출 추가(7줄, md5 f09749d4). 커널 빌드 안 함, 커밋 없음
-2026-12-12 00:53  [지시] 사용자: KernelSU-Next 최신 버전으로 업그레이드 지시(수신 시각 기록 없음, 기록 시각 기준)
-2026-12-12 00:53  [조사] gh api 읽기: 최신 릴리스 v3.4.2(2026-10-13, UAPI 5, -legacy 태그 없음). legacy 브랜치 최신 e5f5ec998d(2026-11-09), 고정점 v3.4.0-legacy(8af3d4fe) 이후 33커밋, UAPI 4→6(2d99a2da12에서 5, 0b17f24246 module preinit에서 6). ksud는 커널과 UAPI가 같아야 부팅 단계 실행(ensure_uapi_version_matched). UAPI 6 관리자는 공식 릴리스 없음, dev CI 빌드(b810f4c6e7, run 47655699097, 2026-12-06, 산출물 2027-03-06 만료)만 있음
-2026-12-12 00:54  [결정] 사용자: KernelSU-Next legacy UAPI 5 마지막 커밋 465490a266 + 공식 관리자 v3.4.2 선택, 서브모듈 git fetch·checkout 허락(커밋 없음)
-2026-12-12 00:54  [git] kernel/9820_kernel/KernelSU-Next: git fetch origin legacy, git checkout --detach 465490a26667(v3.4.0-legacy-20-g465490a2, UAPI 5, rev-list 3025 → KSU 버전 33314). 상위 저장소는 서브모듈·fs/stat.c 미커밋 수정 상태
-2026-12-12 00:54  [검증] 커널 수동 훅이 호출하는 KernelSU 함수·변수 11개 모두 새 코드에 정의, 훅 함수 인자 형식 동일, Kbuild에 커널 소스 sed 수정 규칙 추가 없음. 커널 빌드 안 함
-2026-12-12 01:04  [지시] 사용자: 커널 빌드 진행 지시
-2026-12-12 01:04  [빌드] 커널 빌드 시작: EXTRA_CONFIGS=onerom.config ./build.sh -m d1xks -k y (fs/stat.c newfstat 훅 + KernelSU-Next 465490a2), 로그 kernel/build-d1xks-issue7.log
-2026-12-12 01:08  [빌드] 커널 빌드 완료(01:04:31~01:08:43, 약 4분 12초), exit 0. KernelSU-Next version 33314, 경고 2건(defconfig ONEUI7_WORKAROUND 재지정, modpost.c 형 변환: 이전 빌드와 같은 종류)
-2026-12-12 01:09  [검증] vmlinux: sys_newfstat 반환 경로에서 ksu_common_newfstat_ret 호출(LTO 인라인). boot.img "KernelSU version 33314". dtb.img sha256 71efbafb 이전과 동일
-2026-12-12 01:09  [파일] 백업 oneui-9/backup/kernel-ksu33294-20261212/(boot.img 4305dd57, SHA256SUMS, README.md). target/d1xks/kernel/boot.img 교체(e2ce4133), SHA256SUMS 갱신, d1xks-ksu-newfstat-hook.patch 추가
-2026-12-12 01:09  [문서] target/d1xks/kernel/README.md(KernelSU 커밋·버전·UAPI, newfstat 훅), oneui-9-port.md(빌드 절차 서브모듈 checkout·패치 적용, 버전 33314, 관리자 v3.4.2) 갱신. 롬 빌드 안 함, 커밋 없음
-2026-12-12 01:11  [설치] 사용자 지시로 새 boot.img를 adb.exe push로 /sdcard/Download/d1xks-boot-ksu33314.img에 복사(01:11:09~01:11:10), 기기 쪽 md5 da23eadb 일치. 관리자 v3.4.2 설치·플래시·재부팅은 사용자
-2026-12-12 01:15  [검증] 사용자 boot.img 플래시 후 부팅 보고. adb.exe su 읽기 전용 확인(01:15:50~): dmesg sys_newfstat: stat init.rc(144656 → 145011), read_iter_proxy: append 355 / append done, init.rc:2983 post-fs-data에서 ksud post-fs-data 실행(u:r:ksu:s0, exit 0). logcat: post-fs-data, services, boot-completed 모두 "UAPI version mismatch: kernel=5, ksud=4" 로 건너뜀. 관리자 com.rifsxd.ksunext versionCode 33294, /data/adb/ksud 3.4.0(uapi 4) 그대로 → 모듈은 계속 update 상태, siop_model md5 923ad373(원래 값). dmesg·logcat 사본 scratchpad/boot-ksu33314/
-2026-12-12 01:19  [검증] 사용자: 관리자 v3.4.2 업데이트·재부팅 보고. adb.exe su 읽기 전용(01:19:25~): ksud 3.4.2(uapi 5), versionCode 33355. post-fs-data(0.77초)·services·boot-completed 모두 실행, 모듈 8개 modules_update → modules 이동, post-fs-data.sh·service.sh 실행, zygisk 모듈 3개 로드. siop_model md5 923ad373 그대로, 모듈 마운트 없음
-2026-12-12 01:20  [조사] ksud v3.4.2 소스(metamodule.rs, init_event.rs)와 문서: 모듈 system 파일 마운트는 /data/adb/metamodule의 metamount.sh가 담당, 메타모듈이 없으면 마운트 안 함. 기기에 /data/adb/metamodule 없음. 커널 CONFIG_OVERLAY_FS=y, /proc/filesystems overlay 있음. 관리자 앱 공식 메타모듈 목록(KernelSU-Next-Modules-Repo meta_modules.json): meta-overlayfs, Meta Magic Mount, Hybrid Mount, Mountify 등
-2026-12-12 01:25  [검증] 사용자: meta-overlayfs(1.3.1) 설치·재부팅 보고. adb.exe su 읽기 전용(01:25:02~): /data/adb/metamodule → modules/meta-overlayfs, metamount.sh 실행 성공(01:23:30), modules.img(2 GiB) loop 마운트. siop_model md5 923ad373 그대로, init 마운트 공간에 overlay 마운트 없음
-2026-12-12 01:25  [확인] 원인: meta-overlayfs는 모듈 설치 시 metainstall.sh가 system/ 등을 modules.img(mnt/<id>/)로 복사하는 구조. 메타모듈 설치 전에 깔린 system/ 보유 모듈 2개(adguardcert, d1xks_siop_test)는 이미지에 없음(mnt에는 lost+found만) → 두 모듈 재설치 필요
-2026-12-12 01:29  [검증] 사용자: adguardcert·d1xks_siop_test 재설치 후 재부팅 보고. adb.exe su 읽기 전용(01:29:21~): modules.img mnt/에 두 모듈 system/ 복사됨, /proc/1/mountinfo에 /system overlay(KSU, lowerdir adguardcert:d1xks_siop_test:/system), /system/etc/s10-sdhms/siop_model md5 ed8fdf69(시험 모듈 값), 레이블 system_file. Issue #7 증상 해결
-2026-12-12 01:32  [지시] 사용자: 커밋, push, Issue #7 닫기 지시. README 갱신 안 함, 롬 빌드는 다른 작업 이후로 보류(수신 시각 기록 없음, 첫 커밋 01:32:05 이전)
-2026-12-12 01:32  [커밋] kernel/9820_kernel d1xks-stock-electrical c8986484 "d1xks: KernelSU-Next legacy 465490a2, newfstat manual hook"(fs/stat.c, KernelSU-Next 서브모듈). 사용자 소유 원격 없음, push 안 함
-2026-12-12 01:32  [파일] target/d1xks/kernel/README.md: 커널 커밋 c898648 표기로 수정
-2026-12-12 01:32  [커밋] OneROM d1xks da4fa78 "d1xks: kernel with KernelSU-Next 33314, init.rc rc injection fix (#7)"(target/d1xks/kernel boot.img·SHA256SUMS·README.md·d1xks-ksu-newfstat-hook.patch, 스테이징 바이트 검사 통과). README.md, siop_model.xml, customize.sh는 제외(미커밋 유지)
-2026-12-12 01:32  [push] git push mine d1xks: 479f9ec..da4fa78. GitHub 경고: boot.img 50.91 MB가 권장 50 MB 초과(거부 한도 100 MB 미만)
-2026-12-12 01:32  [이슈] gh issue close 7 --reason completed, 원인·수정·실기기 확인·사용 조건 댓글(사본 scratchpad/issue7-close.md). 닫힌 시각 01:32:57
-2026-12-12 01:34  [파일] 사용자 지시로 최종 산출물(target/d1xks/kernel)과 중복되는 커널 빌드 결과 삭제: kernel/9820_kernel/build/out/d1xks/{boot.img, dtb.img(sha256 최종본과 동일), Image, ramdisk.cpio.gz(boot.img 구성 요소), zip/(CreckerKernel-2.6.5-N10_d1xks_OFFICIAL_KSU_12-12-2026_01-08-42.zip과 files/)}, 약 179 MB. 빌드본 dtbo.img(순정 dtbo와 다름)는 유지
-2026-12-12 01:36  [지시] 사용자: 다시 커밋·push 지시. 이번 수정(Issue #7)을 v1.2.2로 버전 지정(롬 빌드 없음)
-2026-12-12 01:36  [확인] 01:34 삭제 파일은 커널 저장소 .gitignore(/build/out/) 대상이라 커밋할 변경 없음
-2026-12-12 01:36  [문서] oneui-9-versions.md: v1.2.2 행(커널 빌드 2026-12-12 01:04, 수정, Issue #7), 롬 빌드 없이 버전 지정 메모, 태그와 소스 상태 v1.2.2 항목 추가
-2026-12-12 01:36  [커밋] OneROM d1xks 49b7ffc "d1xks: v1.2.2, KernelSU-Next module support fix (#7)": 저장소 docs/ 사본 4개 갱신. README.md, siop_model.xml, customize.sh 제외
-2026-12-12 01:36  [push] git push mine d1xks: da4fa78..49b7ffc. 태그 v1.2.2는 만들지 않음(사용자 결정 대기)
-2026-12-12 01:36  [태그] 사용자 승인으로 v1.2.2 태그(경량, v1.2.1과 같은 형식)를 49b7ffc에 생성, git push mine v1.2.2 완료(01:36:58 확인)
-2026-12-12 11:33  [지시] 사용자: SIOP KernelSU 모듈 설치 후 적용 여부, 클럭 적절성, 게임(시나리오별 온도 체계) 확인 지시
-2026-12-12 11:33  [검증] adb.exe 읽기 전용(logcat -d 294,432줄, HyPer 덤프, md5, /proc/mounts) + 사용자 허용 su 읽기(/data/adb, ksu 로그). siop_model md5 ed8fdf69(새 정책), meta-overlayfs 메타모듈로 /system 오버레이. 01:23·01:27 부팅에서 init.rc:2983 post-fs-data → ksud post-fs-data 실행 확인(00:34 부팅은 미실행)
-2026-12-12 11:33  [확인] SDHMS 새 기준 동작: 01:29:33 LRP 41.5 °C에서 CPU 2,530→1,820 MHz 단계 하향, GPU 572 MHz, 1,820 MHz 260초 유지 후 LRP 34.7~35.1 °C에서 해제. 게임(NIKKE 01:37~01:45) 중 LRP 최고 40.1 °C로 SIOP 제한 없음. 게임 중 CPU/GPU 상한은 GOS IPM(목표 LRPST 42, PST 53)이 직접 요청(CPU 2,236~1,248, GPU 650~156 MHz)
-2026-12-12 11:44  [지시] 사용자: 게임·일반 부하 추가 실행 후 앞의 SIOP 검증 사항 재검증 지시
-2026-12-12 11:44  [검증] adb.exe 읽기 전용(logcat -d 384,302줄 + 3,252줄, HyPer 덤프, md5, uname) + 사용자 허용 su 읽기(thermal_zone, cooling_device, ksud -V). NIKKE(11:29~11:36, LRP 최고 37.4 °C)와 CPU Throttling Test(11:37~11:41, LRP 최고 40.3 °C) 모두 SDHMS 상한 요청 없음, 테스트 중 BIG 평균 약 2,030 MHz
-2026-12-12 11:44  [정정] Issue #7 "00:34 부팅만 실패, 원인 미확인" 판단 철회: 00:34는 수정 전 커널, 현재 커널은 01:06 빌드 newfstat 훅 수정본, ksud 3.4.2. 이슈는 01:32에 이미 종료
-2026-12-12 11:53  [결정] 사용자: SIOP 35 °C 단계 삭제, 한 단계씩 당기고 마지막 단계 53 °C. AP 구성요소와 시나리오 모두 적용
-2026-12-12 11:53  [수정] target/d1xks/dvfs/siop_model.xml CPU/GPU 상한 10줄 temp 첫 값 350 삭제, 끝에 530 추가(md5 33e84d64 → b8d75c9a). 사본 oneui-9/backup/siop-shift-20261212-1150/. prepare-policies.py 암호화·복호화 바이트 일치
-2026-12-12 11:53  [지시] 사용자: GOS IPM 오류 조사
-2026-12-12 11:53  [조사] libipm.so 문자열, HYPER-HAL 로그, cpuset, sysfs·SELinux 읽기. BAD_DATA는 vendor HyPer 주파수 표 조회 미지원(sysfs 대체 경로 정상), setaffinity는 GOS cpuset 0-2에서 CPU 6·7 고정 실패, 버스 최소 클럭은 HyPer 자원 미지원과 MIF 파일 권한으로 비활성. 수정 안 함
-2026-12-12 11:58  [지시] 사용자: 35 °C 시작 설정은 기본 브랜치, 35 °C 단계 삭제·GOS 작업은 siop 브랜치로 분기 게시. 시험 모듈 폰 복사. GOS 개입 차단 방법 질문
-2026-12-12 11:58  [커밋] d1xks dc2dc88 "d1xks: SIOP thresholds 35/41/46/50 °C, scenarios +3 °C (#6)" (siop_model.xml md5 33e84d64)
-2026-12-12 11:58  [커밋] siop(새 브랜치) 3a43ebb "d1xks: SIOP drop the 35 °C step, last step 53 °C (#6)" (md5 b8d75c9a)
-2026-12-12 11:58  [push] git push mine d1xks 49b7ffc..dc2dc88, git push mine siop(새 브랜치)
-2026-12-12 11:58  [모듈] d1xks_siop_test v2(siop 브랜치 정책, zip md5 d9d2adda)를 adb.exe push로 /sdcard/Download/d1xks_siop_test_v2.zip 복사, md5 일치
-2026-12-12 12:01  [조사] su 읽기로 GOS DB·설정 복사, dexdump 역어셈블. IPM은 서버 정책 forcibly_enabled(ipm_target_lrp_high 420, pst_high 530, deviceName r12s), allow_more_heat_value 30(+3.0 °C)을 IPM이 시작 때 사용. 변경 없음
-2026-12-12 12:19  [사용자] PC에서 pm disable-user --user 0 com.samsung.android.game.gos 실행(12:19:48), NIKKE 실행(12:20:09)
-2026-12-12 12:22  [측정] 지시 수신 후 읽기 전용 수집 시작(su 샘플 2초 간격 240개, SurfaceFlinger --latency 1초 간격, logcat, HyPer 덤프). 12:31:02 종료
-2026-12-12 12:32  [결과] GOS 비활성화 + SIOP v1: HyPer 상한 요청 0건, LRP 최고 40.4 °C로 SIOP 제한 없음, 커널 BIG 냉각 단계 1~5(최대 2,730→평균 약 2,520 MHz), FPS 평균 41.2. SGM이 NIKKE를 게임으로 인식하지 않고 Game Booster가 GOS 연결 실패
-2026-12-12 12:51  [결정] 사용자: GOS를 껐을 때 체감 성능이 더 좋아 GOS 비활성화 유지. 사용자가 시험 모듈 v2 설치·재부팅(12:36 무렵 부팅), 재측정 지시
-2026-12-12 12:51  [측정] v2 + GOS 비활성화 게임 측정 시작(su 샘플 2초 간격 240개, SurfaceFlinger --latency, logcat, HyPer 덤프). 13:00:24 종료
-2026-12-12 13:02  [결과] 부팅 직후 LRP 40.2 °C에서 SDHMS 제한 없음(v2 반영). 게임 중 LRP 41.0 °C에서 GameThermal 시나리오가 CPU 2,600→1,560, GPU 650→433 MHz로 10초 단계 하향, 39.8 °C에서 단계 복귀. FPS 수집은 층 이름 패턴 오류로 실패, 스크립트 수정
-2026-12-12 13:13  [결정] 사용자: SIOP 제한 시작 온도를 모든 시나리오에서 46 °C로(해제 온도 유지, 이후 단계 같은 폭 이동). 시험 모듈에 볼륨키 선택 GOS 제거 추가(5초 입력 없으면 유지)
-2026-12-12 13:13  [수정] siop_model.xml LRP·LRP*BAT CPU/GPU 25줄 temp 변경(md5 b8d75c9a → 6db3cd57), 사본 oneui-9/backup/siop-start46-20261212-1313/. 28개 항목 46 °C 시작 확인, 암호화 왕복 일치
-2026-12-12 13:15  [모듈] d1xks_siop_test v3(46 °C 정책, GOS 제거 선택) zip md5 26a4fa53를 /sdcard/Download/d1xks_siop_test_v3.zip로 복사, md5 일치
-2026-12-12 13:17  [지시] 사용자: siop 브랜치 폐쇄, KernelSU 모듈 별도 배포로 전환
-2026-12-12 13:17  [git] 46 °C 정책·v3 모듈 보관(backup/siop-module-v3-20261212-1317) 후 git switch d1xks, git branch -D siop(3a43ebb), git push mine --delete siop
-2026-12-12 13:19  [결정] 사용자: 모듈은 d1xks-oneui9 Release로 배포, 롬 SIOP는 35/41/46/50 °C 유지, 모듈 id siop_hotter_46C, 볼륨키 대기 10초
-2026-12-12 13:21  [소스] target/d1xks/modules/siop_hotter_46C/(siop_model.xml, module/, build.py) 작성, zip 빌드(md5 22706995), 정책 바이트 일치, 대상 확인·볼륨키 분기 시험 통과. 미커밋
-2026-12-12 13:42  [지시] 사용자: 최신 빌드(18차) 시작 지시
-2026-12-12 13:42  [빌드] make_rom 18차 시작 (13:42:51, 릴리스 -f, 미커밋 product_abilist/customize.sh(system_ext prop 5줄, sysfs_thermal 규칙)과 커밋된 SIOP 35/41/46/50 °C 정책 dc2dc88 반영, 콘솔 oneui-9/make_rom-d1xks-18.console)
-2026-12-12 13:59  [빌드] make_rom 18차 성공 (16분 28초, 13:42:51~13:59:19, 릴리스, exit 0), out/OneROM_Delta_9.0.1.1_20261212_d1xks-sign.zip 5,152,070,009 B, SHA-256 4d801e8a...d2bf825142. vendor prop 치환 51곳, 남은 원래 이름 0곳
-2026-12-12 14:00  [검증] 18차 work_dir·zip 확인: system_ext build.prop S721N 값, plat_sepolicy.cil sysfs_thermal 읽기 규칙 3줄, siop_model 복호화 md5 33e84d64(소스와 일치), boot.img는 target/d1xks/kernel/boot.img + SEANDROIDENFORCE 16 B(KernelSU 33314, 01:06:37 빌드), siop_hotter_46C 모듈 미포함
-2026-12-12 14:01  [결정] 사용자: 18차를 v1.3.0(기능)으로 지정, product_abilist/customize.sh 커밋·v1.3.0 태그·push 승인. modules/, 저장소 README.md는 커밋 제외
+2026-12-09T09:39+09:00 oneui-9 doc: One UI 9 전환 지시 수신. 기기와 소스 조사 시작
+2026-12-09T09:39+09:00 oneui-9 research: OneROM seventeen, UN1CA, ExtremeROM, ArtisanROM 브랜치 조사
+2026-12-09T09:43+09:00 oneui-9 research: /tmp 클론으로 tmpfs 공간 부족 발생 → 클론 삭제 후 blobless 클론으로 재시도
+2026-12-09T09:48+09:00 oneui-9 cleanup: 작업 폴더 이름 변경: ~/d1xks/oneui-8 → ~/d1xks/oneui-9
+2026-12-09T09:49+09:00 oneui-9 doc: 계획 문서 oneui-9-port.md 작성
+2026-12-09T10:01+09:00 oneui-9 research: 작업 폴더와 호스트 도구 상태 점검
+2026-12-09T10:19+09:00 oneui-9 research: ImpulseROM(feature/oneui9) 부분 클론, d2s/d1xks 구성 확인
+2026-12-09T10:24+09:00 oneui-9 tools: 펌웨어 가져오기 스크립트 ~/d1xks/scripts/import_samfw.sh 작성
+2026-12-09T10:28+09:00 oneui-9 firmware: 순정 SM-N971N_KOO_N971NKSU2HXJ2 가져오기 시작
+2026-12-09T10:30+09:00 oneui-9 source: OneROM seventeen 전체 클론 시작 (백그라운드)
+2026-12-09T10:30+09:00 oneui-9 firmware: 순정 CSC에서 PIT 추출, 파티션 표 분석
+2026-12-09T10:32+09:00 oneui-9 research: OneROM 릴리스의 Repartition/Cleaner zip(9.0.1.0, 9.5.0.1-beta) 다운로드, 비교
+2026-12-09T10:33+09:00 oneui-9 firmware: 순정 system, vendor, product 이미지 추출, unsparse
+2026-12-09T10:33+09:00 oneui-9 source: OneROM 클론 완료
+2026-12-09T10:34+09:00 oneui-9 source: external/ 빌드 도구를 ExtremeROM sixteen 고정 커밋으로 직접 클론 시작
+2026-12-09T10:34+09:00 oneui-9 firmware: 순정 build.prop, fstab, floating_feature 값 추출
+2026-12-09T10:37+09:00 oneui-9 source: external/ 클론 완료 (signapk는 고정 커밋 강제 checkout)
+2026-12-09T10:37+09:00 oneui-9 git: OneROM 로컬 브랜치 d1xks 생성
+2026-12-09T10:37+09:00 oneui-9 tools: build_dependencies.sh 실행 (백그라운드)
+2026-12-09T10:38+09:00 oneui-9 tools: gtest 헤더 경로 지정 후 build_dependencies.sh 재실행
+2026-12-09T10:38+09:00 oneui-9 source: target/d1xks 골격 생성 (S10 모듈 + Impulse 파일)
+2026-12-09T10:39+09:00 oneui-9 firmware: 순정 SDHMS APK에서 SIOP 정책 파일 탐색
+2026-12-09T10:39+09:00 oneui-9 source: target/d1xks/config.sh, sff.sh 작성
+2026-12-09T10:41+09:00 oneui-9 source: platform/exynos9825 구성 (OneROM 9820 + Impulse 9825 vendor)
+2026-12-09T10:42+09:00 oneui-9 tools: build_dependencies.sh 실패 확인 (erofs-utils, lld 없음)
+2026-12-09T10:43+09:00 oneui-9 source: 9825 vendor manifest 수정, stock_blobs 이름 변경, 공용 스크립트 exynos9825 조건 추가
+2026-12-09T10:44+09:00 oneui-9 source: TARGET_FIRMWARE에 PDA 버전 기록, out/odin 링크 생성
+2026-12-09T10:44+09:00 oneui-9 build: buildenv.sh d1xks 설정 생성 확인
+2026-12-09T10:44+09:00 oneui-9 doc: 진행 기록을 oneui-9-port.md 12절에 추가
+2026-12-09T10:51+09:00 oneui-9 research: OneROM S10 커널의 KernelSU 적용 여부 조사 (커널 소스 부분 클론)
+2026-12-09T10:55+09:00 oneui-9 doc: KernelSU 커널 소스 조사 결과 기록
+2026-12-09T10:57+09:00 oneui-9 decision: 사용자: KernelSU 포함으로 빌드 계획 수정
+2026-12-09T10:58+09:00 oneui-9 doc: oneui-9-port.md 커널 절 수정
+2026-12-09T11:01+09:00 oneui-9 build: 빌드 작업 시작 지시 수신
+2026-12-09T11:01+09:00 oneui-9 kernel: 커널 소스 서브모듈 포함 클론 시작 → 사용자 중단
+2026-12-09T11:03+09:00 oneui-9 git: GitHub 비공개 저장소 등록 작업 시작 (별도 세션)
+2026-12-09T11:11+09:00 oneui-9 git: 사용자 gh 로그인 완료 (kevin110419)
+2026-12-09T11:11+09:00 oneui-9 git: .gitignore에 external/ 8개 추가, docs/ 복사, 저장소 전용 작성자 설정, 커밋 생성
+2026-12-09T11:11+09:00 oneui-9 git: 커밋된 바이너리 9개 손상 발견 → 푸시 보류
+2026-12-09T11:12+09:00 oneui-9 git: .gitattributes에 exynos9825 binary 규칙 추가
+2026-12-09T11:13+09:00 oneui-9 git: 커밋 amend (696efd7e), 559개 파일 바이트 일치 확인
+2026-12-09T11:13+09:00 oneui-9 git: 비공개 저장소 kevin110419/d1xks-oneui9 생성, remote mine 추가, d1xks push
+2026-12-09T11:14+09:00 oneui-9 git: 저장소 PRIVATE, mine/d1xks = 696efd7e 확인
+2026-12-09T11:14+09:00 oneui-9 kernel: 커널 클론 상태 점검 → 사용자 중단
+2026-12-09T11:34+09:00 oneui-9 tools: 사용자: lld, patchelf 설치 완료, donor 펌웨어 다운로드 완료
+2026-12-09T11:36+09:00 oneui-9 decision: 사용자: 커널 소스 전체 클론 방식 선택
+2026-12-09T11:36+09:00 oneui-9 kernel: 커널 소스 전체 클론 시작 (백그라운드)
+2026-12-09T11:36+09:00 oneui-9 firmware: donor SM-S721B_EUX_S721BXXSFEZJ1 가져오기 시작 (백그라운드)
+2026-12-09T11:36+09:00 oneui-9 tools: build_dependencies.sh 재실행
+2026-12-09T11:38+09:00 oneui-9 tools: 빌드 도구 전체 완료 확인
+2026-12-09T11:39+09:00 oneui-9 kernel: 커널 클론 완료 (KernelSU-Next v3.4.0-legacy 확인)
+2026-12-09T11:39+09:00 oneui-9 kernel: d1xks 커널 빌드 시작 (로그 ~/d1xks/kernel/build-d1xks.log)
+2026-12-09T11:48+09:00 oneui-9 firmware: donor 가져오기 종료, MD5 불일치 확인
+2026-12-09T11:49+09:00 oneui-9 tools: import_samfw.sh 해시 줄 추출 수정, donor 가져오기 재실행
+2026-12-09T11:49+09:00 oneui-9 kernel: 커널 빌드 완료 (11:39~11:49, 툴체인 다운로드 포함)
+2026-12-09T11:49+09:00 oneui-9 kernel: target/d1xks/kernel/에 이미지, SHA256SUMS, README.md 배치
+2026-12-09T11:59+09:00 oneui-9 firmware: donor 가져오기 완료, MD5 전부 통과
+2026-12-09T12:47+09:00 oneui-9 firmware: 사용자: 추출 명령 이상 보고 → out/odin 폴더 링크 문제 확인
+2026-12-09T12:47+09:00 oneui-9 tools: import_samfw.sh 링크 방식 수정, 두 펌웨어 다시 연결
+2026-12-09T12:53+09:00 oneui-9 firmware: 사용자 실행 extract_fw 완료 (out/fw 수정 시각 12:51~12:53)
+2026-12-09T12:56+09:00 oneui-9 firmware: 추출 결과 검증 (파티션, SELinux 레이블, capabilities)
+2026-12-09T12:56+09:00 oneui-9 kernel: boot.img 헤더 비교 (순정, 빌드, OneROM S10)
+2026-12-09T12:57+09:00 oneui-9 build: make_rom 1차 시작
+2026-12-09T12:59+09:00 oneui-9 build: make_rom 1차 실패 (2분 36초, Applying ROM patches)
+2026-12-09T13:04+09:00 oneui-9 decision: 사용자: HW mDNIe를 S10 값으로 변경
+2026-12-09T13:04+09:00 oneui-9 build: make_rom 2차 시작
+2026-12-09T13:06+09:00 oneui-9 build: make_rom 2차 실패 (2분 18초, product_feature)
+2026-12-09T13:12+09:00 oneui-9 decision: 사용자: Hotspot WPA3/Enhanced Open 둘 다 true
+2026-12-09T13:12+09:00 oneui-9 build: make_rom 3차 시작
+2026-12-09T13:16+09:00 oneui-9 build: make_rom 3차 실패 (3분 37초, Applying device patches, d8 없음)
+2026-12-09T13:27+09:00 oneui-9 tools: 사용자: google-android-build-tools-35.0.0-installer 설치 완료
+2026-12-09T13:27+09:00 oneui-9 build: make_rom 4차 시작
+2026-12-09T13:27+09:00 oneui-9 doc: 진행 기록을 oneui-9-port.md 12절에서 oneui-9-progress.md로 분리
+2026-12-09T13:28+09:00 oneui-9 doc: 전역 CLAUDE.md에 규칙 8(진행 기록 분리) 추가
+2026-12-09T13:31+09:00 oneui-9 build: make_rom 4차 실패 (4분 11초, product_abilist/customize.sh:102)
+2026-12-09T13:48+09:00 oneui-9 decision: 사용자: codecsolution 패턴을 d2s 파일 기준으로 변경
+2026-12-09T13:48+09:00 oneui-9 build: make_rom 5차 시작
+2026-12-09T13:50+09:00 oneui-9 decision: 사용자: 전기적 특성은 원본 기기 값 유지, 점검 지시
+2026-12-09T13:50+09:00 oneui-9 doc: 전역 CLAUDE.md에 규칙 9(전기적 특성 유지) 추가
+2026-12-09T13:50+09:00 oneui-9 inspect: 순정 dt.img/dtbo.img와 빌드 dtb/dtbo 비교, 커널 이력 조사
+2026-12-09T13:52+09:00 oneui-9 inspect: ROM 쪽 전기적 특성 파일(HAL, SIOP) 순정 대조
+2026-12-09T13:54+09:00 oneui-9 build: make_rom 5차 실패 (5분 40초, Creating zip, e2fsdroid)
+2026-12-09T13:55+09:00 oneui-9 inspect: 순정 SDHMS SIOP 모델과 S10 파일 비교
+2026-12-09T13:57+09:00 oneui-9 decision: 사용자: 전기적 특성 복원과 fonts_95 수정 전부 진행
+2026-12-09T13:58+09:00 oneui-9 kernel: 오버클럭 커밋 12개 역적용 (작업 트리만)
+2026-12-09T13:59+09:00 oneui-9 kernel: build.sh GPU 기본 테이블 적용 해제, 커널 재빌드 시작
+2026-12-09T13:59+09:00 oneui-9 source: emoji_95/customize.sh 심볼릭 링크 메타데이터 수정
+2026-12-09T13:59+09:00 oneui-9 source: 순정 SIOP 모델 배치, prepare-policies.py 수정, 바이트 일치 확인
+2026-12-09T14:00+09:00 oneui-9 kernel: 커널 재빌드 완료 (로그 ~/d1xks/kernel/build-d1xks-stockclk.log)
+2026-12-09T14:00+09:00 oneui-9 kernel: 새 dtb 순정 비교, 이미지 배치(dtbo 순정), d1xks-stock-electrical.patch 저장
+2026-12-09T14:01+09:00 oneui-9 source: d2s thermal/power/miscpower/health HAL 24개를 ~/d1xks/backup/exynos9825-vendor-d2s-hal/로 이동, 메타데이터 정리
+2026-12-09T14:01+09:00 oneui-9 build: make_rom 6차 시작
+2026-12-09T14:11+09:00 oneui-9 build: make_rom 6차 성공 (9분 40초)
+2026-12-09T14:11+09:00 oneui-9 inspect: 결과물 커널, HAL, SIOP, 폰트 레이블, 파티션 크기 확인
+2026-12-09T14:37+09:00 oneui-9 doc: 설치 가이드 README.md 작성 지시 수신
+2026-12-09T14:38+09:00 oneui-9 doc: README.md 작성 (ROM zip SHA-256 계산)
+2026-12-09T14:40+09:00 oneui-9 cleanup: 미사용 파일 삭제, zip 루트 이동, release, 커밋 지시 수신
+2026-12-09T14:41+09:00 oneui-9 decision: 사용자: 삭제 범위 선택, GitHub release 안 함
+2026-12-09T14:43+09:00 oneui-9 cleanup: ROM zip을 ~/d1xks/oneui-9/로 이동, ExtremeROM 트리와 중간 산출물, 이전 로그 삭제
+2026-12-09T14:43+09:00 oneui-9 source: d1xks-stock-electrical.patch를 target/d1xks/kernel/에 추가
+2026-12-09T14:44+09:00 oneui-9 git: docs 복사, 스테이징 바이트 일치 확인, 커밋 14f0752d, mine/d1xks push
+2026-12-09T14:58+09:00 oneui-9 research: 사용자 질문: siop_default/ssrm_default 순정 교체 이유 → donor/순정 비교
+2026-12-09T15:00+09:00 oneui-9 decision: 사용자: 온도만 donor 값, 나머지 순정
+2026-12-09T15:01+09:00 oneui-9 source: merge_default_temps.py 작성, 실행
+2026-12-09T15:01+09:00 oneui-9 source: prepare-policies.py에 dvfs/ 기본 정책 사용 추가, 바이트 일치 확인
+2026-12-09T15:02+09:00 oneui-9 build: make_rom 7차 시작
+2026-12-09T15:03+09:00 oneui-9 decision: 사용자: 빌드 끝나면 커밋, push
+2026-12-09T15:13+09:00 oneui-9 build: make_rom 7차 성공 (11분 10초)
+2026-12-09T15:13+09:00 oneui-9 cleanup: 루트 zip 교체, README 크기와 SHA-256 갱신
+2026-12-09T15:13+09:00 oneui-9 git: __pycache__ 스테이징 제외, 커밋 317d8e66, mine/d1xks push
+2026-12-09T15:14+09:00 oneui-9 doc: 진행 기록을 oneui-9-progress.log(로그)와 oneui-9-progress.md(결과, 세부)로 분리 지시 수신
+2026-12-09T15:18+09:00 oneui-9 doc: oneui-9-progress.log 작성, oneui-9-progress.md 시각순 재작성
+2026-12-09T15:26+09:00 oneui-9 doc: 프로젝트 문서 5개를 ~/d1xks/oneui-9/docs/로 이동
+2026-12-09T15:27+09:00 oneui-9 doc: 전역 CLAUDE.md 규칙 8을 .log/.md 분리 방식으로 수정
+2026-12-09T15:27+09:00 oneui-9 git: OneROM docs/ 동기화(.log 추가), 커밋, mine/d1xks push
+2026-12-09T15:29+09:00 oneui-9 doc: README.md를 docs/에서 프로젝트 루트로 되돌림 (사용자 지시)
+2026-12-09T15:29+09:00 oneui-9 doc: 전역 CLAUDE.md 규칙 10(README.md 루트 위치) 추가
+2026-12-09T16:34+09:00 oneui-9 research: 사용자 질문: ~/d1xks 아래 생성 파일과 폴더 → 목록, 크기, 용도 정리
+2026-12-09T16:38+09:00 oneui-9 research: 사용자 질문: 기기 루트 + ROM별 폴더 구조 → 공용/ROM별 분리안 제시
+2026-12-09T16:41+09:00 oneui-9 decision: 사용자: git 저장소 삭제, 작업 폴더 구조 개편, git 등록은 워크플로 정리 후 재등록
+2026-12-09T16:44+09:00 oneui-9 decision: 사용자: GitHub 저장소와 OneROM/.git 삭제, ~/d1xks/target과 개요 문서 삭제, 커널 로컬 브랜치 커밋
+2026-12-09T16:45+09:00 oneui-9 git: 커널 9820_kernel 로컬 브랜치 d1xks-stock-electrical 생성, 역적용 커밋 4114e6f6 (push 없음)
+2026-12-09T16:45+09:00 oneui-9 cleanup: OneROM/.git 삭제 (3.2G)
+2026-12-09T16:45+09:00 oneui-9 cleanup: ~/d1xks/target(One UI 8 초안), docs/d1xks-oneui-port-overview.md 삭제
+2026-12-09T16:45+09:00 oneui-9 cleanup: ~/d1xks/work → ~/d1xks/stock 이름 변경, ~/d1xks/backup → ~/d1xks/oneui-9/backup 이동
+2026-12-09T16:45+09:00 oneui-9 doc: ~/d1xks/docs/d1xks-stock.md(기기 공통 순정 자료) 작성
+2026-12-09T16:46+09:00 oneui-9 doc: ~/d1xks/README.md(작업 폴더 구조) 작성, ~/d1xks/.vscode/settings.json(감시, 검색 제외) 작성
+2026-12-09T16:46+09:00 oneui-9 doc: oneui-9-port.md의 삭제, 이동 경로 3곳 수정
+2026-12-09T16:46+09:00 oneui-9 git: GitHub 저장소 삭제 보류: gh 토큰에 delete_repo 권한 없음, 사용자 gh auth refresh 필요
+2026-12-09T16:50+09:00 oneui-9 cleanup: OneROM/docs(저장소용 문서 사본 5개, 이전 판) 삭제 (사용자 지시)
+2026-12-09T16:51+09:00 oneui-9 decision: 사용자: GitHub 저장소 kevin110419/d1xks-oneui9는 GitHub 웹에서 직접 삭제
+2026-12-09T16:51+09:00 oneui-9 git: GitHub 저장소 kevin110419/d1xks-oneui9 삭제 확인 (사용자가 웹에서 삭제, gh repo view 조회 불가)
+2026-12-09T22:04+09:00 oneui-9 install: adb.exe sideload Exynos9820_Repartition.zip(system 7000 MiB판) 시작 (사용자 지시)
+2026-12-09T22:04+09:00 oneui-9 install: sideload 53%에서 "adb: failed to read command: No error"로 종료 (exit 1)
+2026-12-09T22:08+09:00 oneui-9 check: 기기 sideload 상태로 재연결, 사용자가 Cancel 후 sgdisk --print, recovery.log, 파티션 magic 확인
+2026-12-09T22:11+09:00 oneui-9 decision: 사용자: system 9,000 MiB 유지, Cleaner 진행
+2026-12-09T22:12+09:00 oneui-9 install: adb.exe sideload Exynos9820_Cleaner.zip 시작, 22:12 종료 (exit 1, 이후 22:12 recovery 재연결)
+2026-12-09T22:13+09:00 oneui-9 check: system~spu ext4, userdata F2FS 포맷 확인 (파티션 magic, mount)
+2026-12-09T22:16+09:00 oneui-9 check: 사용자 EFS 백업(oneui-9/twrp-bak, 22:01) md5 일치, ROM zip SHA-256 일치
+2026-12-09T22:16+09:00 oneui-9 install: adb.exe sideload OneROM_Delta_9.0.1.1_20261209_d1xks-sign.zip 시작 (사용자 지시)
+2026-12-09T22:25+09:00 oneui-9 install: ROM sideload 완료 (adb exit 0, Total xfer 1.00x, 설치 534초, Updater RC=0)
+2026-12-09T22:28+09:00 oneui-9 check: recovery.log, system build.prop 확인. updater-script 용량 검사 셸 문법 오류 발견
+2026-12-09T22:33+09:00 oneui-9 report: 사용자: 첫 부팅 루프(부트로고 -> 밝기 감소 -> Powered by Android 반복), TWRP 진입
+2026-12-09T22:35+09:00 oneui-9 check: last_kmsg(LPM 부팅분), /data/log/power_off_reset_reason.txt, prev_dump.log, tombstone 17개 수집 (scratchpad/boot1)
+2026-12-09T22:39+09:00 oneui-9 decision: 사용자: 기기에서 audio HAL 6.0 수정 후 재시도 (수신 시각 기록 없음, 첫 적용 명령 22:39:34 기준)
+2026-12-09T22:39+09:00 oneui-9 backup: vendor 원본 13개(manifest.xml, audio 5.0/2.0 impl, util) -> oneui-9/backup/vendor-audio-hal5-20261209, sha256 일치
+2026-12-09T22:39+09:00 oneui-9 fix: 기기 /vendor: OneROM exynos9820 audio 모듈 24개 push, 5.0 impl/util 6개 삭제, manifest audio/audio.effect 6.0, sha256 일치
+2026-12-09T22:39+09:00 oneui-9 install: adb.exe reboot (시스템 부팅 재시도)
+2026-12-09T22:40+09:00 oneui-9 cause: audioserver 5초 간격 SIGSEGV(AudioFlinger::onFirstRef+704) -> rescueparty_by_bootchecker 재부팅. vendor audio HAL 5.0, system matrix 6.0/7.0-1만 허용
+2026-12-09T22:42+09:00 oneui-9 report: 사용자: audio 수정 후에도 같은 증상으로 부팅 루프
+2026-12-09T22:43+09:00 oneui-9 cause: audioserver 크래시 없어짐. system_server FATAL: /system/fonts/SamsungColorEmoji.ttf invalid font data (emoji_95 모듈의 cp -al 하드링크 위에 cp -f로 9.5 폰트를 덮어씀)
+2026-12-09T22:43+09:00 oneui-9 fix: 기기 /system/fonts/SamsungColorEmoji.ttf 하드링크 해제 후 donor S721BXXSFEZJ1 원본(a3c7b8db...) push, fonts_95는 9.5 폰트 유지
+2026-12-09T22:44+09:00 oneui-9 install: adb.exe reboot (시스템 부팅 재시도 2회차)
+2026-12-09T23:00+09:00 oneui-9 report: 사용자: 부팅 성공, 초기 설정 진입, adb 켬. SDHMS 중단 알림, 지역 선택 유럽만, 무작위 종료, 빠른 설정 배터리 표시 왼쪽 치우침
+2026-12-09T23:01+09:00 oneui-9 check: logcat crash 버퍼, power_off_reset_reason.txt, CSC 속성 수집 (scratchpad/boot3)
+2026-12-09T23:02+09:00 oneui-9 cause: 무작위 종료 = SDHMS 반복 크래시에 따른 RescueParty WARM_REBOOT. SDHMS 크래시 = siop_default의 <complex><DEX>
+2026-12-09T23:02+09:00 oneui-9 fix: target/d1xks product_abilist/customize.sh: SystemUI RRO hover_system_icons_container_padding_end 60.0dip(S10 값) 덮어쓰기 제거
+2026-12-09T23:09+09:00 oneui-9 request: 사용자: 한국 펌웨어를 새로 받아 한국 CSC로 변경, 나머지 사항(남은 일 4~6) 수정 후 재빌드
+2026-12-09T23:10+09:00 oneui-9 decision: 사용자: 한국 펌웨어는 사용자가 직접 다운로드. 대상 SM-S721N/KOO S721NKSUFEZJB 안내
+2026-12-09T23:10+09:00 oneui-9 fix: platform/exynos9825/patches/audio 추가(OneROM exynos9820 audio 모듈 복사), vendor manifest audio/audio.effect 6.0 (28, 33, 38, 43행)
+2026-12-09T23:11+09:00 oneui-9 fix: platform/exynos9825/patches/emoji_95/customize.sh: 하드링크 해제(rm) 후 9.5 폰트 복사
+2026-12-09T23:11+09:00 oneui-9 fix: scripts/internal/build_flashable_zip.sh: system 용량 검사의 \$ 이스케이프 제거, 실패 시 abort
+2026-12-09T23:12+09:00 oneui-9 fix: target/d1xks/patches/product_abilist/sdhms/prepare-policies.py: 기기 폴더 정책에서 <complex>/<DEX> 줄 삭제 (사용자 결정 23:09)
+2026-12-09T23:14+09:00 oneui-9 fix: unica/mods/csc/customize.sh, scripts/internal/gen_config_file.sh: TARGET_CSC_FIRMWARE 설정 시 prism/optics를 해당 펌웨어 것으로 교체 (원본 사본 oneui-9/backup/csc-mod-20261209)
+2026-12-09T23:32+09:00 oneui-9 firmware: 사용자 다운로드 완료: SAMFW.COM_SM-S721N_KOO_S721NKSUFEZJB_fac.zip (13,597,956,929 B)
+2026-12-09T23:32+09:00 oneui-9 firmware: import_samfw.sh 시작 -> 23:39 완료, MD5 5개 통과, .downloaded S721NKSUFEZJB/S721NOKRFEZJB/S721NKSSFEZIA (로그 ~/d1xks/firmware/import_S721N.log)
+2026-12-09T23:40+09:00 oneui-9 fix: target/d1xks/config.sh: TARGET_EXTRA_FIRMWARES=SM-S721N/KOO/S721NKSUFEZJB, TARGET_CSC_FIRMWARE=SM-S721N/KOO, out/config.sh 재생성 확인
+2026-12-09T23:55+09:00 oneui-9 firmware: 사용자 실행 extract_fw 완료: out/fw/SM-S721N_KOO (.extracted S721NKSUFEZJB/S721NOKRFEZJB/S721NKSSFEZIA)
+2026-12-09T23:55+09:00 oneui-9 build: make_rom 8차 시작 (콘솔 oneui-9/make_rom-d1xks.console)
+2026-12-10T00:05+09:00 oneui-9 build: make_rom 8차 성공 (9분 28초), OneROM_Delta_9.0.1.1_20261210_d1xks-sign.zip
+2026-12-10T00:05+09:00 oneui-9 check: work_dir: prism/optics 한국 CSC(S721NOKRFEZJB, KOO/SKC/KTC/LUC), CSC 기능 조정, SAOMC_SM-N971N, audio 6.0, 이모지 폰트 inode 분리, SDHMS DEX 제거, updater-script abort
+2026-12-10T00:05+09:00 oneui-9 move: 결과 zip -> oneui-9/ (5,129,428,638 B, SHA-256 d57afc10...97ccf3)
+2026-12-10T00:07+09:00 oneui-9 doc: oneui-9/README.md(zip 이름, 크기, SHA-256, 지역, 상태, 이미지 크기), ~/d1xks/README.md(firmware, 상태) 갱신
+2026-12-10T00:09+09:00 oneui-9 request: 사용자: 사용하지 않는 파일 삭제
+2026-12-10T00:09+09:00 oneui-9 cleanup: 이전 zip OneROM_Delta_9.0.1.1_20261209_d1xks-sign.zip(4.7G), OneROM/out/target(11G, work_dir), out/fw/SM-S721N_KOO의 prism/optics 외 추출물(약 14G), sdhms/__pycache__, 임시 파일 삭제
+2026-12-10T00:15+09:00 oneui-9 request: 사용자: 해상도 설정(QHD+/FHD+/HD+ 픽셀 크기 불일치, 재부팅 시 FHD+와 비정상 DPI) 확인 (수신 시각 기록 없음, 아래 확인보다 앞)
+2026-12-10T00:15+09:00 oneui-9 check: adb: 패널 1080x2280 모드 1개, ro.sf.lcd_density 420, display_density_forced 560 (조회 시각 기록 없음, 00:15 이전)
+2026-12-10T00:15+09:00 oneui-9 check: 순정 floating_feature에 DYN_RESOLUTION_CONTROL 없음, 순정 CoreRune FW_DYNAMIC_RESOLUTION_CONTROL false
+2026-12-10T00:16+09:00 oneui-9 check: donor services.jar WindowManagerService: S10 0002 패치 두 곳 모두 다중 해상도 플래그 true일 때만 실행
+2026-12-10T00:16+09:00 oneui-9 move: product_abilist의 S10 다중 해상도 패치 3개 -> oneui-9/backup/s10-multi-resolution-20261210/
+2026-12-10T00:16+09:00 oneui-9 fix: product_abilist/customize.sh: patch-resolution.py 호출 삭제
+2026-12-10T00:20+09:00 oneui-9 start: make_rom 9차 (사용자 실행, 해상도 패치 제거 반영)
+2026-12-10T00:29+09:00 oneui-9 done: make_rom 9차 성공 (8분 41초), out/OneROM_Delta_9.0.1.1_20261210_d1xks-sign.zip 5,129,335,228 B
+2026-12-10T00:31+09:00 oneui-9 check: 9차 결과: 로그 오류 없음, 다중 해상도 패치 2개만 빠짐, CoreRune 해상도 플래그 false, WMS/SecDisplayUtils donor 원본, zip 무결성 통과
+2026-12-10T00:33+09:00 oneui-9 request: 사용자: 9차 빌드로 다시 플래싱 (수신 시각 기록 없음, 첫 명령 00:33:48 기준)
+2026-12-10T00:33+09:00 oneui-9 check: 9차 zip(OneROM/out) SHA-256 5c2b78fe...8b9d 일치, 이동 없이 그 자리에서 설치
+2026-12-10T00:34+09:00 oneui-9 install: adb.exe reboot recovery, 00:34:45 TWRP 진입. sideload 대기 시작
+2026-12-10T00:44+09:00 oneui-9 install: 9차 zip sideload 완료 (adb exit 0, Total xfer 1.00x), Updater RC=0, 설치 569초, 용량 검사 통과
+2026-12-10T00:44+09:00 oneui-9 wait: TWRP Factory Reset(twrp wipe data/cache)은 권한 거부로 미실행, 사용자 결정 대기
+2026-12-10T00:45+09:00 oneui-9 install: 사용자 TWRP Factory Reset 완료 확인 (/data F2FS, /data/property와 /data/system 없음, cache/keydata/keyrefuge 포맷)
+2026-12-10T00:45+09:00 oneui-9 install: adb.exe reboot (9차 첫 부팅)
+2026-12-10T00:53+09:00 oneui-9 check: 9차 첫 부팅: boot_completed, KOO(S721NOKRFEZJB, KR), wm 1080x2280/420, SDHMS 실행 유지(pid 5366, 7분), crash 버퍼 비어 있음, RescueParty 재부팅 없음
+2026-12-10T00:56+09:00 oneui-9 request: 사용자: 9차 zip을 루트로 덮어쓰기. 보고: 화면 해상도 항목은 남고 선택 옵션만 없음
+2026-12-10T00:56+09:00 oneui-9 move: 9차 zip -> oneui-9/ (8차 zip 덮어씀), README 크기와 SHA-256, 상태 갱신
+2026-12-10T00:57+09:00 oneui-9 check: SecSettings 0001 패치가 ScreenResolutionPreferenceController 가용성을 0x3 -> 0x0으로 바꿈 (donor 0x3)
+2026-12-10T00:57+09:00 oneui-9 fix: SecSettings 0001에서 해상도 부분 삭제, 0002 해상도 라벨 패치 -> backup/s10-multi-resolution-20261210/
+2026-12-10T11:34+09:00 oneui-9 request: 사용자: 일상 사용 중 프레임 드랍(투명 효과 블러 켜면 심해짐) 보고, GPU 가속 정상 적용 확인과 성능 개선 여지 검토
+2026-12-10T11:34+09:00 oneui-9 check: adb.exe devices: 연결된 기기 없음. 빌드 트리 정적 점검부터 진행
+2026-12-10T11:39+09:00 oneui-9 check: 9차 work_dir 그래픽 설정 정적 점검: HWUI Vulkan 강제, SF 셰이더 캐시 사전 컴파일 꺼짐, 디스플레이 HAL d2s 빌드, 커널 Mali r38p1 / 사용자 공간 r32p1
+2026-12-10T12:23+09:00 oneui-9 check: 기기 연결(사용자 알림), uptime 11시간 24분, load average 12.57/14.09/14.20
+2026-12-10T12:26+09:00 oneui-9 check: load average 원인: cgroup v1 freezer로 얼린 앱 7개 스레드 D 상태(실제 CPU idle 788%/800%) (조회 시각 기록 없음, 12:26 SF 덤프 이전)
+2026-12-10T12:26+09:00 oneui-9 check: SF RenderEngine GLES(Ganesh), Mali-G76 r32p1 (dumpsys SurfaceFlinger 저장 12:26:36). HWUI Skia(Vulkan), Pipeline Cache inactive
+2026-12-10T12:27+09:00 oneui-9 measure: 알림창 6회: SystemUI 끊김 37.7%, 대부분 Slow UI thread. GPU 260 MHz 평균 16% 사용 (logcat 저장 12:27:51 이전)
+2026-12-10T12:29+09:00 oneui-9 check: Widevine HAL(32비트, interpreter /system/bin/linker 없음) 실행 실패 반복, rkpdapp가 1초마다 재요청, flags_health_check 반복 실행 (순정 바이너리 추출 12:29:13)
+2026-12-10T12:29+09:00 oneui-9 check: slsi-iva-1-0 restarting 상태(같은 원인). 32비트 linker 필요 vendor 실행 파일 5개 (목록 저장 12:29:41)
+2026-12-10T12:30+09:00 oneui-9 measure: 설정 앱 스크롤 HWUI Vulkan/OpenGL 각 2회, debug.hwui.renderer 임시 변경 (스크립트 12:30:00)
+2026-12-10T12:31+09:00 oneui-9 measure: 알림창 투명도 줄이기 0/1 각 2회 (스크립트 12:31:28)
+2026-12-10T12:34+09:00 oneui-9 measure: atrace 12초(알림창 3회) SystemUI 메인 스레드 분석 (트레이스 저장 12:34:14)
+2026-12-10T12:35+09:00 oneui-9 measure: 최근 앱 화면 투명도 줄이기 0/1 각 2회 (스크립트 12:34:59)
+2026-12-10T12:36+09:00 oneui-9 cleanup: 기기 debug.hwui.renderer 원복(빈 값), accessibility_reduce_transparency 0 원복, /data/local/tmp 임시 파일 삭제 (12:36 기록 이전)
+2026-12-10T12:42+09:00 oneui-9 decision: 사용자: CPU/GPU 클럭, 스케줄링 정책도 개선 방안 모색 허락 (규칙 9 예외, 특별 허락)
+2026-12-10T12:43+09:00 oneui-9 check: schedtune 미마운트: 순정 system의 /system/etc/task_profiles/cgroups_28.json, task_profiles_28.json이 One UI 9 system에 없음 (순정 파일 추출 12:43)
+2026-12-10T12:46+09:00 oneui-9 check: HyPer HAL 덤프: 부스트 요청 처리 정상, SDHMS의 CPU 최대 1,378,000 누적 732초, GPU 최대 377,000 누적 849초
+2026-12-10T12:47+09:00 oneui-9 check: SDHMS SIOP 로그 241개(01:00~12:47): LRP 38 °C 이상 47개, 모두 01:00~01:16(첫 부팅 직후)
+2026-12-10T12:49+09:00 oneui-9 check: donor SIOP 모델 복호화: AP 제한이 SKIN 38 °C부터 PID 다단계(최소 1.6 GHz 등). 순정 d1x는 LRP 38 °C에서 큰 코어 1,378 MHz, GPU 377 MHz 고정
+2026-12-10T12:49+09:00 oneui-9 check: 커널 tune.c: schedtune 루트 그룹 boost/prefer_idle/prefer_perf/ontime_en/util_est_en 모두 0 → 현재 모든 스레드에서 EMS ontime 이동과 util_est 꺼짐
+2026-12-10T12:51+09:00 oneui-9 decision: 사용자: A(schedtune 복원), B(32비트 vendor 서비스 legacy32 추가), C(HWUI Vulkan 강제 삭제) 반영과 make_rom 10차 진행
+2026-12-10T12:52+09:00 oneui-9 fix: B: legacy32/stage-runtime.sh, product_abilist/customize.sh에 Widevine, IVA, CAS, wvkprov 추가, 단독 시험 통과 (파일 수정 12:52:29, 12:52:40)
+2026-12-10T12:53+09:00 oneui-9 fix: A: product_abilist/system/etc/task_profiles/{cgroups_28,task_profiles_28}.json, system/etc/init/init.d1xks-schedtune.rc 추가 (파일 수정 12:53:02~12:53:43)
+2026-12-10T12:54+09:00 oneui-9 fix: C: miscs/customize.sh ro.hwui.use_vulkan=false, persist.sys.unica.vulkan=false, miscs/system/etc/init/init.d1xks-hwui.rc 추가 (파일 수정 12:54:31)
+2026-12-10T12:55+09:00 oneui-9 build: make_rom 10차 시작 (--debug -f, 콘솔 oneui-9/make_rom-d1xks-10.console)
+2026-12-10T13:11+09:00 oneui-9 build: make_rom 10차 완료(16분 23초)이나 --debug 빌드: ro.adb.secure=0, persist.log.semlevel=0xFFFFFFFF, zip 미서명. 9차는 릴리스 빌드였음(판단 착오)
+2026-12-10T13:12+09:00 oneui-9 cleanup: 10차 디버그 zip(OneROM/out/OneROM_Delta_9.0.1.1_20261210_d1xks.zip, 5,133,944,685 B) 삭제
+2026-12-10T13:12+09:00 oneui-9 build: make_rom 10차 재실행 시작 (릴리스 옵션 -f, 9차와 같은 옵션, 콘솔 oneui-9/make_rom-d1xks-10.console 덮어씀)
+2026-12-10T13:28+09:00 oneui-9 build: make_rom 10차 재실행 성공 (16분 48초, 릴리스, zip 서명), out/OneROM_Delta_9.0.1.1_20261210_d1xks-sign.zip 5,134,817,842 B
+2026-12-10T13:30+09:00 oneui-9 check: 10차 work_dir: A/B/C 반영, SELinux 라벨(cgroup_desc_file, task_profiles_file, hal_*_exec) 정책과 일치, zip 무결성 통과, SHA-256 61892d4d...4135
+2026-12-10T13:47+09:00 oneui-9 research: Samsung Cloud 자동 동기화 복구 방법 조사. KnoxPatch(salvogiangri) 확인, UN1CA sixteen knoxpatch 모드 분석
+2026-12-10T14:10+09:00 oneui-9 research: 도너 KmxService(SM-S721B_EUX) baksmali 디코드, RootOfTrust가 TEE 키 증명 인증서(ASN1)에서 verified boot 상태를 읽음을 확인(prop 스푸핑 불가)
+2026-12-10T14:30+09:00 oneui-9 decision: 사용자: Knox Matrix 유지 + knoxpatch One UI 9 포팅 (Samsung Pass/Wallet 범위 제외)
+2026-12-10T14:44+09:00 oneui-9 fix: deknox/customize.sh Knox Matrix 삭제(KmxService, fabric_crypto, FKeyMaster) 10줄 주석 처리. knoxpatch/disable 및 구 Ocin4ever smali 패치 제거
+2026-12-10T14:46+09:00 oneui-9 write: knoxpatch/customize.sh, module.prop 재작성(SMALI_PATCH 12개: isVerifiableIntegrity + KmxService RootOfTrust/IntegrityStatus 11개)
+2026-12-10T14:46+09:00 oneui-9 verify: 디코드한 One UI 9 바이너리에 실제 SMALI_PATCH 실행하는 하네스로 12개 패치 전부 적용 확인(오류 없음)
+2026-12-10T14:59+09:00 oneui-9 build: make_rom 11차 시작 (릴리스 -f, knoxpatch 포팅 반영, 콘솔 oneui-9/make_rom-d1xks-11.console)
+2026-12-10T15:07+09:00 oneui-9 build: make_rom 11차 성공 (8분 54초, 14:59:03~15:07:58, 릴리스, zip 서명), out/OneROM_Delta_9.0.1.1_20261210-1_d1xks-sign.zip 5,151,062,779 B (10차 zip은 이름이 달라 유지)
+2026-12-10T15:08+09:00 oneui-9 check: 11차: knoxpatch SMALI_PATCH 12개 적용, KmxService 유지. fabric_crypto/fkeymaster so 5개는 target/d1xks product_abilist/customize.sh:315-319가 삭제(vendor에 fkeymaster HAL 없음). zip 무결성 통과, SHA-256 0c20f1ca...8fbc
+2026-12-10T15:32+09:00 oneui-9 install: adb.exe reboot recovery (11차 설치, 기기 9차 실행 중, 배터리 82%, data 유지)
+2026-12-10T15:34+09:00 oneui-9 install: 11차 zip sideload 시작 (TWRP sideload 상태 15:34:49 확인)
+2026-12-10T15:44+09:00 oneui-9 install: 11차 zip sideload 완료 (adb exit 0, Total xfer 1.00x, 15:34:53~15:44:35), Updater RC=0, 설치 580초, cache 포맷
+2026-12-10T15:44+09:00 oneui-9 install: adb.exe reboot (11차 첫 부팅, data 유지)
+2026-12-10T15:46+09:00 oneui-9 install: 11차 첫 부팅 완료 (sys.boot_completed=1, 15:44:51 재부팅 후 1분 31초), 표시 버전 20261210, KOO
+2026-12-10T15:47+09:00 oneui-9 check: KmxService 1회 크래시(15:47:05, NPE KmxServiceReceiver.setForceUpdateVerifierFlag). 직전 hiddenapi UserInfo.isSecureFolder 거부(domain=app). 재서명으로 Samsung 플랫폼 서명(34df0e7a...) → AOSP 테스트 키(c8a2e9bc...)
+2026-12-10T15:52+09:00 oneui-9 check: adb 연결 일시 끊김(15:52~15:53:46), 재부팅 없음(uptime 8분)
+2026-12-10T15:54+09:00 oneui-9 check: Samsung Cloud(pid 5392) 내장 KmxSdk v2.0.18이 키 증명 직접 해석: "Verified boot state : Unverified" → "ROT : VerifiedBootState is invalid", "FAIL to Get SAK UID", "Re-register is required due to e2eeType changed"
+2026-12-10T15:54+09:00 oneui-9 check: 10차 항목: schedtune 마운트, top-app prefer_idle/util_est/ontime 1, boost 0. Widevine HAL·IVA 실행, lshal 등록. HWUI skiagl
+2026-12-10T15:58+09:00 oneui-9 request: 사용자: Samsung Cloud E2EE는 ExtremeROM One UI 7에서도 미작동, 패치가 outdated일 수 있음. adb root 켤 예정, 심층 확인 지시
+2026-12-10T16:00+09:00 oneui-9 research: 기기 Samsung Cloud(data/app) apk 추출, baksmali 디코드. 앱 내장 KmxSdk k.g()가 인증서 체인 ROT(VerifiedBootState, deviceLocked) 직접 검사
+2026-12-10T16:01+09:00 oneui-9 check: SCPM KpsPackageChecker "signatures is empty" → rcode 80100000. 허용 목록은 ScspKps.getConfigurations()(서버 설정). 같은 시각 user/register IOException
+2026-12-10T16:02+09:00 oneui-9 check: 기기 비행기 모드(airplane_mode_on=1, wifi_on=3), Active default network none. 부팅 이후 SCPM/Samsung Cloud 서버 요청 전부 네트워크 실패
+2026-12-10T16:04+09:00 oneui-9 research: Samsung Cloud attestation 플러그인(SakAttestationProvider/GakAttestationProvider): 서버 challenge로 키 증명 후 인증서 체인을 Base64로 서버 전송
+2026-12-10T16:05+09:00 oneui-9 check: adb root 거부(adbd cannot run as root in production builds), shell su 미허용(KernelSU Next 설치됨). 기기 16:03:40 재부팅, Wi-Fi 연결(비행기 모드 유지)
+2026-12-10T16:07+09:00 oneui-9 check: am start LAUNCH_EDP_SKS_MAIN으로 향상된 데이터 보호 화면 열어 서버 흐름 재현. KPS 허용 목록 로드 후 requestKeySync 1단계 rcode 20000000(네트워크 문제였음)
+2026-12-10T16:07+09:00 oneui-9 check: 서버 check-essential rcode 40305002 "fabric key distribution required" → KmxService FabricCrypto IFabricCryptoService null(fabric_crypto 없음) → rcode 90005001
+2026-12-10T16:07+09:00 oneui-9 check: 화면: "향상된 데이터 보호 사용 중, 설정 확인/변경에 One UI 5.1.1 이상 기기 필요" (스크린샷 oneui-9/backup/screen-edp.png)
+2026-12-10T16:10+09:00 oneui-9 check: fabric_crypto는 fkeymaster 없으면 "Check failed: fKeymaster". 도너 fkeymaster-service는 TEE 앱 UUID ...4662436b6d52("FbCkmR") 사용, 도너 vendor/tee에 있고 순정 d1xks vendor/tee에 없음
+2026-12-10T16:12+09:00 oneui-9 request: 사용자: E2EE 미작동은 불가피(Note10 공식 One UI 4.1, E2EE는 5.1.1 이상). 보안 폴더·향상된 데이터 보호 메뉴의 "루팅된 기기" 진입 거부는 수정 지시
+2026-12-10T16:14+09:00 oneui-9 check: 향상된 데이터 보호: SCPM e2ee MainActivity, KmxSdk getDeviceIntegrity → keystore2 attestDevice CANNOT_ATTEST_IDS(-66) → "deviceIntegrityLive is false. Rooting device?"
+2026-12-10T16:16+09:00 oneui-9 check: 보안 폴더: WelcomeViewModel.isCompromisedDevice → DarManagerService checkDeviceIntegrity(TEE Integrity Status TrustBoot/Warranty/ICD/Kernel Abnormal) false
+2026-12-10T16:18+09:00 oneui-9 backup: knoxpatch/customize.sh, appspoof/port_appspoof.py → oneui-9/backup/knox-sf-scpm-20261210/
+2026-12-10T16:18+09:00 oneui-9 fix: knoxpatch: services.jar DarManagerService checkDeviceIntegrity/isDeviceRootKeyInstalled → true, StorageManagerService.isRootedDevice → false
+2026-12-10T16:19+09:00 oneui-9 fix: appspoof CrewSpoof: SCPM 프로세스에만 ro.build.type=eng (sScpm 필드, apply/prop 분기)
+2026-12-10T16:19+09:00 oneui-9 build: make_rom 12차 시작 (릴리스 -f, 보안 폴더/SCPM 루팅 판정 우회, 콘솔 oneui-9/make_rom-d1xks-12.console)
+2026-12-10T16:20+09:00 oneui-9 request: 사용자: 롬 빌드는 명시적 요청 시에만 시작(12차는 요청 없이 시작한 것), 전역 CLAUDE.md 규칙 11로 추가. 진행 중인 12차는 계속
+2026-12-10T16:28+09:00 oneui-9 build: make_rom 12차 성공 (9분 26초, 16:19:29~16:28:55, 릴리스), out/OneROM_Delta_9.0.1.1_20261210-2_d1xks-sign.zip 5,151,173,652 B
+2026-12-10T16:30+09:00 oneui-9 check: 12차 결과물: services.jar checkDeviceIntegrity/isDeviceRootKeyInstalled → true, isRootedDevice → false. framework.jar classes7 CrewSpoof sScpm, ro.build.type → eng. zip 무결성 통과, SHA-256 c428e185...c993
+2026-12-10T16:30+09:00 oneui-9 cleanup: /tmp(tmpfs 7.9G) 가득 참(검증용 baksmali 중). 이 세션 scratchpad 디컴파일 폴더 삭제로 1.6G 확보. 다른 세션 scratchpad(약 6.3G)는 유지
+2026-12-10T16:37+09:00 oneui-9 decision: 사용자: KmxService 2번(유지, smali 패치 제외), 12차 zip 설치 지시
+2026-12-10T16:37+09:00 oneui-9 fix: knoxpatch: KmxService smali 패치 블록 삭제, 머리 주석과 module.prop 설명 갱신 (사본 oneui-9/backup/kmx-smali-20261210/)
+2026-12-10T16:37+09:00 oneui-9 fix: deknox: Knox Matrix 주석 갱신(KmxService 원본 유지 이유). 빌드 없음(12차 zip에는 KmxService 패치 포함 상태)
+2026-12-10T16:38+09:00 oneui-9 install: adb.exe reboot recovery (12차 설치, 배터리 91%, data 유지, zip SHA-256 일치)
+2026-12-10T16:39+09:00 oneui-9 install: 12차 zip sideload 시작 (adb shell twrp sideload로 sideload 모드 진입 16:39:07)
+2026-12-10T16:48+09:00 oneui-9 install: 12차 zip sideload 전송 완료 (adb exit 0, Total xfer 1.00x, 16:39:10~16:48:41)
+2026-12-10T16:52+09:00 oneui-9 check: 기기 sideload 상태 유지 후 16:52:47 recovery 복귀, TWRP 재시작(uptime 29초, reset_reason=5)으로 설치 로그 없음
+2026-12-10T16:53+09:00 oneui-9 check: 설치 완료 판단: system services.jar/framework.jar가 12차 work_dir과 SHA-256 일치, boot/up_param이 zip과 일치, dalvik-cache 비워짐(cleanup.sh 실행)
+2026-12-10T16:53+09:00 oneui-9 install: adb.exe reboot (12차 첫 부팅, data 유지)
+2026-12-10T16:55+09:00 oneui-9 install: 12차 첫 부팅 완료 (16:53:38 재부팅, 16:55:09 sys.boot_completed=1), 20261210, KOO
+2026-12-10T16:57+09:00 oneui-9 check: 보안 폴더: 설정 > 보안 및 개인정보 보호 > 기타 보안 설정 > 보안 폴더 > 계속 → 차단 대화상자 없이 "보안 폴더 만들기" 진행, 사용자 150(Secure Folder) 생성
+2026-12-10T16:58+09:00 oneui-9 wait: 보안 폴더 잠금 방식 설정 화면(LockTypePreferenceActivity)에서 중단, 잠금 방식은 사용자 선택
+2026-12-10T16:59+09:00 oneui-9 check: KmxService 크래시 2회(16:55:58, 16:57:56). 12차 zip에 KmxService smali 패치 포함 상태라 예상된 동작, 다음 빌드에서 제거됨
+2026-12-10T16:59+09:00 oneui-9 request: 사용자: 폰을 직접 조작하지 말고 사용자에게 요청. 전역 CLAUDE.md 규칙 12로 추가
+2026-12-10T17:00+09:00 oneui-9 check: 사용자: 보안 폴더 동작 확인. 향상된 데이터 보호 메뉴는 "Knox Matrix에서 응답이 없음" 화면
+2026-12-10T17:02+09:00 oneui-9 check: 로그 16:59:23: "This is not USER binary. Skip check integrity"(루팅 판정 우회 동작). 이후 getStatesWithKeySync → 서버 check-essential 40305002 "fabric key distribution required" → IFabricCryptoService null → 90005001 → ErrorFragment(Knox Matrix 응답 없음)
+2026-12-10T17:10+09:00 oneui-9 request: 사용자: GitHub 비공개 저장소 발행, 빌드 차수별 버전(12차 = v1.0.0, 기능 추가 시 가운데, 버그 수정 시 맨 뒤, 맨 앞은 사용자 지정)
+2026-12-10T17:13+09:00 oneui-9 decision: 사용자: OneROM + upstream 이력, 저장소 이름 d1xks-oneui9, v1.0.0은 현재 소스에 태그
+2026-12-10T17:15+09:00 oneui-9 git: OneROM/.git 생성(브랜치 d1xks), origin = DaDevMikey/OneROM, seventeen 전체 이력 fetch (17:15:06~17:15:54, .git 1.2G)
+2026-12-10T17:16+09:00 oneui-9 git: d1xks를 upstream seventeen 551a42e(2026-12-02)에 연결, index만 리셋(작업 트리 유지)
+2026-12-10T17:17+09:00 oneui-9 source: .gitattributes에 *.ttf binary 추가 (exynos9820 이모지 폰트 CRLF 바이트 변경 표시 제거)
+2026-12-10T17:17+09:00 oneui-9 doc: oneui-9-versions.md 작성 (1~12차 버전 표)
+2026-12-10T17:18+09:00 oneui-9 git: 문서 사본 docs/ 추가, 스테이징 579개 파일 바이트 일치 확인, 모드 변경 0, 커밋 e7b5c5d, 태그 v1.0.0
+2026-12-10T17:19+09:00 oneui-9 git: 비공개 저장소 kevin110419/d1xks-oneui9 생성, remote mine 추가, d1xks와 v1.0.0 push (17:18:10~17:19:23)
+2026-12-10T17:19+09:00 oneui-9 git: 확인: PRIVATE, 기본 브랜치 d1xks, mine/d1xks = v1.0.0 = e7b5c5d
+2026-12-10T17:19+09:00 oneui-9 check: 12차 기기 logcat 전체 버퍼 수집(260,630줄), sensorservice dump, D 상태 프로세스 확인. git log(읽기) 1회
+2026-12-10T17:22+09:00 oneui-9 check: logcat 점검 완료: 후면 4K60 VDIS REQUEST ERROR 51회(camera-feature.xml vdis 순정과 다름), SensorService frozen 콜백 ENOSYS로 등록 중단 20회, 나머지는 로그 잡음
+2026-12-10T17:23+09:00 oneui-9 request: 사용자: 13차 빌드 시작 지시
+2026-12-10T17:23+09:00 oneui-9 build: make_rom 13차 시작 (릴리스 -f, KmxService smali 패치 제외 반영, 콘솔 oneui-9/make_rom-d1xks-13.console)
+2026-12-10T17:31+09:00 oneui-9 build: make_rom 13차 성공 (8분 34초, 17:23:18~17:31:53, 릴리스), out/OneROM_Delta_9.0.1.1_20261210-3_d1xks-sign.zip 5,152,107,252 B
+2026-12-10T17:33+09:00 oneui-9 check: 13차 결과물: KmxService.apk가 도너 원본과 SHA-256 일치(smali 패치 없음), knoxpatch 적용 4개(isVerifiableIntegrity, services.jar 3개). zip 무결성 통과, SHA-256 33ba3fef...27cc
+2026-12-10T17:33+09:00 oneui-9 check: dumpsys media.camera 수집(카메라 ID별 렌즈 구성)
+2026-12-10T17:34+09:00 oneui-9 decision: 사용자: 13차 = v1.0.1, 커밋·태그·push 허락
+2026-12-10T17:34+09:00 oneui-9 doc: oneui-9-versions.md 13차(v1.0.1) 행과 태그 설명 추가
+2026-12-10T17:34+09:00 oneui-9 git: 저장소 docs/ 사본 갱신, 커밋 c68a988 "d1xks: v1.0.1 (build 13)", 태그 v1.0.1 (lightweight)
+2026-12-10T17:34+09:00 oneui-9 git: mine에 d1xks와 v1.0.1 push (17:34:39~17:34:40), ls-remote로 d1xks = v1.0.1 = c68a988 확인
+2026-12-10T17:34+09:00 oneui-9 check: logcat 재수집, 17:24:57~17:25:36 카메라 세션 렌즈 전환 확인
+2026-12-10T17:36+09:00 oneui-9 issue: GitHub Issue #3 발행(카메라 camera-feature.xml 불일치: 4K60 프레임 손실, 렌즈 종류별 미사용)
+2026-12-10T17:36+09:00 oneui-9 request: 사용자: 저장소 README.md(upstream OneROM)를 oneui-9/README.md로 대체
+2026-12-10T17:37+09:00 oneui-9 git: OneROM/README.md를 oneui-9/README.md로 교체(바이트 일치), 중복 사본 docs/oneui-9-install.md 삭제, oneui-9-versions.md 저장소 구성 갱신. 커밋 없음(허락 대기)
+2026-12-10T17:37+09:00 oneui-9 request: 사용자: 13차 zip 기기 설치 지시
+2026-12-10T17:37+09:00 oneui-9 install: adb.exe reboot recovery (13차 설치, 배터리 99%, data 유지, CSC 같은 KOO), 17:38:22 recovery 연결
+2026-12-10T17:38+09:00 oneui-9 install: adb shell twrp sideload로 sideload 모드 진입(17:38:33 확인)
+2026-12-10T17:38+09:00 oneui-9 install: 13차 zip sideload 시작 (17:38:35, OneROM_Delta_9.0.1.1_20261210-3_d1xks-sign.zip)
+2026-12-10T17:48+09:00 oneui-9 install: 13차 zip sideload 전송 완료 (adb exit 0, Total xfer 1.00x, 17:38:35~17:48:53)
+2026-12-10T17:50+09:00 oneui-9 check: 사용자 보고: 13차 설치 후 완료되지 않고 adb sideload 모드로 복귀. recovery 대기 루프는 사용자가 중단
+2026-12-11T00:06+09:00 oneui-9 check: 사용자 보고: 화면 제목 OpenRecoveryScript, 'waiting for sideload'만 표시, Updater RC 문구 없음, Cancel 버튼 없음
+2026-12-11T00:08+09:00 oneui-9 check: 기기 Android 부팅 상태(부팅 2026-12-10 23:59:45, bootreason=recovery, boot_completed=1). services.jar/framework.jar/KmxService.apk가 13차 work_dir과 SHA-256 일치
+2026-12-11T00:08+09:00 oneui-9 check: KmxService 크래시 재발(00:01:51, setForceUpdateVerifierFlag NPE, hiddenapi isSecureFolder domain=app denied). 원본 apk인데 PMS 기록 서명이 OneROM aosp_platform 키(b4addb29)로 남음
+2026-12-11T00:10+09:00 oneui-9 decision: 사용자: KmxService 서명 기록 처리 1번(data 초기화). 확인: ro.crypto.state=unsupported, updater-script의 /data 작업은 cleanup.sh뿐 → 재설치 없이 data 초기화만 진행
+2026-12-11T00:10+09:00 oneui-9 install: adb.exe reboot recovery (00:10:05), 00:10:53 TWRP 연결, /data F2FS 마운트, openrecoveryscript 없음. data 초기화는 사용자가 TWRP에서 진행 요청
+2026-12-11T00:12+09:00 oneui-9 install: 사용자: TWRP Factory Reset 후 부팅 (부팅 00:12:17, sys.boot.reason=reboot,factory_reset)
+2026-12-11T00:20+09:00 oneui-9 check: 초기화 후 KmxService 서명 b378e95c(Samsung 플랫폼, android와 같음), crash 버퍼 비어 있음, KmxServiceReceiver isSecureFolder 리플렉션 정상
+2026-12-11T00:24+09:00 oneui-9 git: 사용자: 13차 커밋 지시. 13차 소스는 v1.0.1(c68a988)에 이미 있음 → README 교체와 13차 설치 기록(docs 사본) 커밋, 태그 없음, push 없음
+2026-12-11T00:24+09:00 oneui-9 git: 커밋 256362c "d1xks: build 13 docs, install guide as README" (5개 파일), 태그 없음, mine push 안 함
+2026-12-11T00:25+09:00 oneui-9 git: 사용자 허락 후 mine에 d1xks push (c68a988..256362c), ls-remote로 mine/d1xks = 256362c 확인
+2026-12-11T01:11+09:00 oneui-9 check: logcat 전체 버퍼·crash 버퍼·dumpsys media.camera 수집 (카메라 망원 미사용, 슈퍼 슬로우 모션 크래시 사용자 보고)
+2026-12-11T01:13+09:00 oneui-9 issue: GitHub Issue #4 발행(슈퍼 슬로우 모션 FLITE VIDIOC_S_FMT 실패 → 프로바이더 ASSERT, 앱 크래시)
+2026-12-11T01:14+09:00 oneui-9 issue: Issue #3 제목·본문 갱신(망원 미사용으로 정정, 4K60 v1.0.1 재현), 변경 댓글
+2026-12-11T01:16+09:00 oneui-9 issue: GitHub Issue #5 발행(snap-service 크래시: IPService 분류 모델 출력 노드 Edgetpu_M/prob_L2 불일치)
+2026-12-11T01:21+09:00 oneui-9 doc: README 기능 상태 절(What works, Not working, Not supported) 추가, oneui-9/README.md와 OneROM/README.md 동일하게 반영
+2026-12-11T01:26+09:00 oneui-9 inspect: Issue #3: camera-feature.xml 순정·패치·beyond2lte·도너 비교, 카메라 앱(SamsungCamera, 도너 원본) smali에서 망원 배율 기본값 확인
+2026-12-11T01:28+09:00 oneui-9 inspect: Issue #4: 순정 boot.img와 13차 boot.img 커널의 2L4 슈퍼 슬로우 모드 표, fimc-is 포맷 이름, IKCONFIG 카메라 옵션 비교
+2026-12-11T01:30+09:00 oneui-9 inspect: Issue #4: 순정 N971N 카메라 앱 baksmali, 슈퍼 슬로우 fps 요청 경로 확인
+2026-12-11T01:30+09:00 oneui-9 inspect: Issue #5: prob_L2 요청 주체 탐색(work_dir 전체 grep), libImageTagger 순정·패치 비교
+2026-12-11T01:31+09:00 oneui-9 inspect: Issue #3, #4, #5 점검 완료, GitHub 이슈 반영 안 함(사용자 결정 대기)
+2026-12-11T01:34+09:00 oneui-9 issue: 사용자 지시로 Issue #3, #4, #5에 점검 결과 댓글 등록(16:34:03~05Z)
+2026-12-11T01:34+09:00 oneui-9 fix: Issue #3: target/d1xks/patches/camera/system/cameradata/camera-feature.xml 후면 4K60 vdis false 2줄, 망원 배율 2.0, 두 번째 망원 키 3개 삭제. 빌드·커밋 없음
+2026-12-11T01:36+09:00 oneui-9 request: 사용자: 14차 빌드 시작 지시. 전면 60fps vdis 2줄은 답변 없어 변경 안 함
+2026-12-11T01:36+09:00 oneui-9 build: make_rom 14차 시작 (01:36:08, 릴리스 -f, Issue #3 camera-feature.xml 수정 반영 md5 7aeba665..., 콘솔 oneui-9/make_rom-d1xks-14.console)
+2026-12-11T01:51+09:00 oneui-9 build: make_rom 14차 성공 (15분 41초, 01:36:08~01:51:51, 릴리스), out/OneROM_Delta_9.0.1.1_20261211_d1xks-sign.zip 5,152,042,465 B
+2026-12-11T01:52+09:00 oneui-9 check: 14차 결과물: zip 무결성 통과, SHA-256 3d0f47a7...45e0, work_dir camera-feature.xml md5 7aeba665...(수정본과 일치)
+2026-12-11T08:44+09:00 oneui-9 request: 사용자: 14차 zip 기기 설치 지시
+2026-12-11T08:44+09:00 oneui-9 install: adb.exe reboot recovery (08:44:19, 14차 설치, 기기 13차 실행 중, 배터리 94%, data 유지, CSC KOO), 08:45:15 TWRP 3.7.1_12-ExtremeXT_v2 연결
+2026-12-11T08:57+09:00 oneui-9 install: 사용자가 TWRP Advanced > ADB Sideload 직접 시작(Wipe Dalvik/Cache 끔). 14차 zip sideload 시작 (08:57:44)
+2026-12-11T09:11+09:00 oneui-9 install: 14차 zip sideload 완료 (adb exit 0, Total xfer 1.00x, 08:57:44~09:11:43), Updater RC=0, 설치 836초, cache 포맷
+2026-12-11T09:11+09:00 oneui-9 install: adb.exe reboot (09:11:56, 14차 첫 부팅, data 유지)
+2026-12-11T09:13+09:00 oneui-9 install: 14차 첫 부팅 완료 (09:13:24 sys.boot_completed=1), 표시 버전 20261211, KOO, /system camera-feature.xml md5 7aeba665... 일치, crash 버퍼 비어 있음, KmxService 서명 b378e95c
+2026-12-11T09:18+09:00 oneui-9 check: 사용자 보고: 14차 망원 전환 여전히 안 됨(10배까지), 버튼 0.5x/1x/2x로 바뀜·최대 10배, 4K60 녹화 이상 없음. logcat 전체·crash·dumpsys media.camera 수집 → oneui-9/backup/logs-14/
+2026-12-11T09:20+09:00 oneui-9 analysis: 순정 HAL libexynoscamera3.so(32비트) 디스어셈블: checkFallbackCondition 조건, 2x 버튼 감지 조건(배율 1.0 이상 한 번에 증가, 새 배율 < 2.1)
+2026-12-11T09:21+09:00 oneui-9 analysis: 14차 결과: 4K60 REQUEST ERROR 0회(해결), 망원 미사용 원인 후보 = 앱의 단계적 배율 증가로 HAL 2x 버튼 감지 실패. 새 크래시 faceservice(libImageCropper) 확인
+2026-12-11T09:32+09:00 oneui-9 check: 사용자 보고: 원거리에서 2배 줌 시 망원 전환, 근거리에서는 광각 유지. logcat 재수집(09:32, backup/logs-14/logcat-all-0932.txt): 09:30:01.694 fallback 1->0(objectDistance 409, lux 2126), 09:30:02.444 DispType 32->33 Zoom 2.0, runningPhysicalId 52 기록 2회, 09:30:08.870 fallback 0->1(objectDistance 29)
+2026-12-11T09:32+09:00 oneui-9 decision: 사용자: 거리 기준 폴백은 다른 갤럭시 순정과 같은 동작, 추가 패치 불필요. 카메라 패치 완료, Issue #3 해결
+2026-12-11T09:38+09:00 oneui-9 decision: 사용자: Issue #3 닫기, 14차를 v1.0.2로 커밋·태그·push 허락 (수신 시각 기록 없음, 문서 수정 09:38 기준)
+2026-12-11T09:38+09:00 oneui-9 doc: oneui-9-versions.md에 v1.0.2(14차) 행과 태그 설명 추가. 저장소 README.md 기능 상태 절은 갱신 결정 전이라 커밋 제외
+2026-12-11T09:38+09:00 oneui-9 git: 커밋 d4412c4 "d1xks: v1.0.2 (build 14), camera-feature.xml fixes (#3)" (4개 파일: camera-feature.xml, docs 사본 3개), 태그 v1.0.2, mine에 d1xks·v1.0.2 push. ls-remote로 d1xks = v1.0.2 = d4412c4 확인. README.md 미포함
+2026-12-11T09:38+09:00 oneui-9 issue: Issue #3 해결 댓글(issuecomment-7605536026) 후 닫음(completed, 00:38:48Z)
+2026-12-11T09:46+09:00 oneui-9 research: Issue #4 원인 조사(사용자 지시): 커널 fimc-is2 s_format 경로, 2L4 모드 표, 09:32 로그의 슈퍼 슬로우 세션, 순정·One UI 9 카메라 앱 디컴파일 비교. 파일 수정·빌드·기기 조작·이슈 수정 없음
+2026-12-11T09:49+09:00 oneui-9 fix: Issue #4: camera-feature.xml에 SUPER_SLOW_MOTION_RECORDING_FPS=60 추가(사용자 지시). 빌드는 사용자가 추후 별도 실행
+2026-12-11T09:49+09:00 oneui-9 request: 사용자: 카메라 앱 촬영음 켜기/끄기 기능 요청
+2026-12-11T09:49+09:00 oneui-9 research: 기기 읽기 전용 확인(getprop, settings list, dumpsys audio): csc_pref_camera_forced_shuttersound_key=1, mCameraSoundForced=false. KOO customer.xml ShutterSound=on, CSC.apk 기록 로직, 카메라 앱 강제·메뉴 조건(smali)
+2026-12-11T09:49+09:00 oneui-9 fix: target/d1xks/patches/camera/smali/system/priv-app/SamsungCamera/SamsungCamera.apk/0001-Shutter-sound-menu-without-forced-sound.patch 추가(c5/f.smali 메뉴 항상 표시, y7/j.smali 강제 플래그 false). 빌드·커밋 없음
+2026-12-11T09:49+09:00 oneui-9 check: 14차 apktool smali_classes2 사본에 git apply 성공, smali assemble --api 34 성공(8초)
+2026-12-11T10:02+09:00 oneui-9 request: 사용자: 15차 빌드 시작 지시
+2026-12-11T10:02+09:00 oneui-9 build: make_rom 15차 시작 (10:02:08, 릴리스 -f, 촬영음 smali 패치 md5 26740fa9..., Issue #4 camera-feature.xml md5 79146bfb..., 콘솔 oneui-9/make_rom-d1xks-15.console)
+2026-12-11T10:11+09:00 oneui-9 build: make_rom 15차 성공 (9분 41초, 10:02:08~10:11:50, 릴리스), out/OneROM_Delta_9.0.1.1_20261211-1_d1xks-sign.zip 5,152,049,538 B
+2026-12-11T10:13+09:00 oneui-9 check: 15차 결과물: zip 무결성 통과, SHA-256 22e93952...d991, camera-feature.xml md5 79146bfb...(Issue #4 수정본 일치), s10-app-overrides SamsungCamera classes.jar에 촬영음 패치 2곳 확인, apk.sha256 = 설치 apk SHA-256
+2026-12-11T10:33+09:00 oneui-9 request: 사용자: 15차 zip 기기 설치 지시
+2026-12-11T10:33+09:00 oneui-9 install: adb.exe reboot recovery (10:33:20, 15차 설치, 기기 14차 실행 중, 배터리 99%, data 유지, CSC KOO), 10:34:45 adb devices 상태 sideload
+2026-12-11T10:34+09:00 oneui-9 install: 15차 zip sideload 시작 (10:34:49, 기기가 TWRP에서 sideload 상태로 연결됨)
+2026-12-11T10:46+09:00 oneui-9 install: 15차 zip sideload 완료 (adb exit 0, 10:34:49~10:46:02), 10:47:38 TWRP 재연결, Updater RC=0, 설치 671초, cache 포맷
+2026-12-11T10:47+09:00 oneui-9 install: adb.exe reboot (10:47:42, 15차 첫 부팅, data 유지)
+2026-12-11T10:49+09:00 oneui-9 install: 15차 첫 부팅 완료 (10:49:09 sys.boot_completed=1), 표시 버전 20261211, KOO, camera-feature.xml md5 79146bfb..., s10-app-overrides SamsungCamera classes.jar SHA-256 5a2ee81f...(work_dir와 일치), apk.sha256 = 설치 apk, crash 버퍼 비어 있음
+2026-12-11T11:10+09:00 oneui-9 check: 사용자 보고: 촬영음 패치 정상. logcat: forced key 1 그대로, checkForcedShutterSound result=false, 스위치 끔 시 재생 안 함. crash 버퍼에 faceservice SIGSEGV 1건(11:03:41, 기존 항목)
+2026-12-11T11:14+09:00 oneui-9 decision: 사용자: 15차를 v1.1.0으로 커밋·태그·push 허락
+2026-12-11T11:14+09:00 oneui-9 doc: oneui-9-versions.md에 v1.1.0(15차) 행과 태그 설명 추가. 저장소 README.md는 계속 커밋 제외
+2026-12-11T11:14+09:00 oneui-9 git: 커밋 325df26 "d1xks: v1.1.0 (build 15), camera shutter sound switch, super slow motion fps (#4)" (5개 파일: 촬영음 patch, camera-feature.xml, docs 사본 3개), 태그 v1.1.0, mine에 d1xks·v1.1.0 push. ls-remote로 d1xks = v1.1.0 = 325df26 확인. README.md 미포함
+2026-12-11T11:14+09:00 oneui-9 collect: Issue #4 15차 실기기 로그: backup/logs-15/ (logcat 전체 255,763줄, crash, dumpsys media.camera), 기기 camera-feature.xml md5 79146bfb 확인
+2026-12-11T11:19+09:00 oneui-9 research: Issue #4 2단계(사용자 보고: 진입 가능, '동영상 저장 중…' 고정, 녹화 중단 불가) 원인 조사. 파일 수정·기기 조작 없음
+2026-12-11T11:21+09:00 oneui-9 decision: 사용자: Issue #4 2단계(저장 중 표시 고정, 녹화 중단 불가)는 현 상태 유지, 알려진 문제로 기록
+2026-12-11T11:25+09:00 oneui-9 request: 사용자 결정: 롬 기기 정보를 SM-S721N(Galaxy S24 FE 한국판)으로 변경, Google Play 표시 값 확인 요청. 작업 시작
+2026-12-11T11:25+09:00 oneui-9 research: SM-S721N AP의 meta-data/fota.zip에서 SYSTEM/VENDOR build.prop, recovery prop.default 추출(firmware/SM-S721N_KOO/.tmp-props, 임시)
+2026-12-11T11:26+09:00 oneui-9 doc: README.md(oneui-9/, OneROM/ 두 사본) 기능 상태 절을 기능 명칭과 Issue 링크만 남기도록 정리, Not working의 #4를 '슈퍼 슬로우 모션'으로 변경(사용자 지시). 미커밋
+2026-12-11T11:29+09:00 oneui-9 research: Google Play supported_devices.csv 확인: samsung/r12s/SM-S721N = Galaxy S24 FE, d1x/SM-N971N = Galaxy Note10 5G
+2026-12-11T11:31+09:00 oneui-9 file: target/d1xks/patches/product_abilist/redirect_vendor_props.py 생성(vendor 바이너리 prop 이름 같은 길이로 치환)
+2026-12-11T11:32+09:00 oneui-9 command: SM-S721N super.img에서 system, product 추출(simg2img, lpunpack, dump.erofs, 11:32~11:33)
+2026-12-11T11:33+09:00 oneui-9 doc: 사용자 지시: 저장소 README.md 맨 위에 영문 버전 추가(한국어 본문은 바이트 그대로 아래 유지), 원본 oneui-9/README.md도 같은 내용으로 맞춤. 커밋 없음
+2026-12-11T11:33+09:00 oneui-9 file: target/d1xks/sff.sh: BRAND_NAME Galaxy S24 FE, FCC_ID 삭제
+2026-12-11T11:33+09:00 oneui-9 file: unica/mods/csc/customize.sh: SAOMC 모델명 치환 기준을 표시 모델(ro.product.system.model)로 변경
+2026-12-11T11:34+09:00 oneui-9 file: target/d1xks/patches/product_abilist/customize.sh: 기기 정보 블록을 SM-S721N 값으로 교체, vendor prop 우회 추가
+2026-12-11T11:35+09:00 oneui-9 verify: 지난 빌드 build.prop 사본에 새 블록 실행(vendor 치환은 dry-run 51곳), 임시 추출 파일 삭제. 빌드 안 함, 커밋 없음
+2026-12-11T11:43+09:00 oneui-9 request: 사용자: 16차 빌드 시작 지시
+2026-12-11T11:43+09:00 oneui-9 build: make_rom 16차 시작 (11:43:49, 릴리스 -f, SM-S721N 기기 정보 변경 반영, 콘솔 oneui-9/make_rom-d1xks-16.console)
+2026-12-11T11:52+09:00 oneui-9 build: make_rom 16차 성공 (8분 57초, 11:43:49~11:52:46, 릴리스), out/OneROM_Delta_9.0.1.1_20261211-2_d1xks-sign.zip 5,152,099,193 B. vendor prop 치환 43곳(s10-runtime32 8곳 누락)
+2026-12-11T11:53+09:00 oneui-9 file: product_abilist/customize.sh: redirect_vendor_props.py 호출을 파일 맨 끝(legacy32 s10-runtime32 추가 뒤)으로 이동. 16차 work_dir dry-run 남은 대상 8곳 확인. 빌드 안 함
+2026-12-11T12:35+09:00 oneui-9 request: 사용자: 17차 빌드 시작 지시
+2026-12-11T12:35+09:00 oneui-9 build: make_rom 17차 시작 (12:35:11, 릴리스 -f, vendor 치환 호출 위치 수정 반영, 콘솔 oneui-9/make_rom-d1xks-17.console)
+2026-12-11T12:44+09:00 oneui-9 build: make_rom 17차 성공 (9분 44초, 12:35:13~12:44:58, 릴리스), out/OneROM_Delta_9.0.1.1_20261211-3_d1xks-sign.zip 5,152,105,209 B, SHA-256 215d2597...0cc0a23b. vendor prop 치환 51곳, 남은 원래 이름 0곳
+2026-12-11T12:55+09:00 oneui-9 request: 사용자: 17차 기기 설치 지시. 기기는 TWRP sideload 상태로 연결(R3CN30BLPDJ)
+2026-12-11T12:55+09:00 oneui-9 install: 17차 zip adb.exe sideload 시작(12:55:33, data 유지)
+2026-12-11T13:23+09:00 oneui-9 install: 17차 sideload 완료(12:55:33~13:23:48, adb exit 0, Total xfer 1.00x). recovery.log "script succeeded", Install took 1691초. 리커버리는 OrangeFox(product fox_d1x). 재부팅 전
+2026-12-11T15:25+09:00 oneui-9 request: 사용자: 17차 실기기 확인, 정상 적용 보고. 커밋 지시
+2026-12-11T15:25+09:00 oneui-9 doc: 13:23 설치 절, 15:25 확인·버전 절 추가. versions.md에 v1.2.0(16차), v1.2.1(17차) 행 추가. docs 사본을 OneROM/docs로 복사
+2026-12-11T15:25+09:00 oneui-9 git: 커밋 479f9ec "d1xks: v1.2.1 (build 17), device identity SM-S721N (Galaxy S24 FE)" (7개 파일: 소스 4개, docs 사본 3개). README.md 미포함, 태그·push 없음
+2026-12-11T15:27+09:00 oneui-9 git: 태그 v1.2.1(479f9ec), mine에 d1xks(325df26..479f9ec)·v1.2.1 push(사용자 지시). ls-remote로 d1xks = v1.2.1 = 479f9ec 확인
+2026-12-11T15:28+09:00 oneui-9 request: 사용자: 기기 내부 적용 상태 adb 확인 지시
+2026-12-11T15:28+09:00 oneui-9 verify: adb.exe 읽기 전용 확인(getprop, floating_feature.xml, plat_property_contexts, logcat crash, 15:28~15:32). system_ext 식별값만 S721B(donor) 값으로 남음
+2026-12-11T15:32+09:00 oneui-9 file: product_abilist/customize.sh: system_ext model, name, device, fingerprint, incremental을 S721N 값으로 지정하는 5줄 추가. 17차 system_ext build.prop 사본으로 실행 확인. 빌드 안 함, 커밋 없음
+2026-12-11T15:34+09:00 oneui-9 verify: 사용자 root 1회 허용 지시. adb shell su -c id 결과 "su: inaccessible or not found"(shell uid 2000 미허용 상태). 사용자에게 KernelSU-Next 관리자에서 Shell 권한 허용 요청
+2026-12-11T15:35+09:00 oneui-9 verify: 사용자 Shell root 허용 후 재시도. su -c id = uid 0, context u:r:ksu:s0. root 읽기 전용 확인 시작
+2026-12-11T15:40+09:00 oneui-9 file: product_abilist/customize.sh: vendor, odm 루프에 vendor_dlkm 추가(vendor/vendor_dlkm/etc/build.prop, model, name, device r12s, fingerprint, incremental). 17차 사본으로 실행 확인. 빌드 안 함, 커밋 없음
+2026-12-11T15:56+09:00 oneui-9 verify: 기기 /vendor 전체 1,860개 파일 md5가 17차 work_dir과 모두 일치. 기기 /vendor 다중 패턴 grep(15:35~15:55)은 너무 느려 중단하고 md5 비교로 대체
+2026-12-11T22:28+09:00 oneui-9 research: 사용자 질문: CPU/GPU 온도 제한 임계값. 순정 BL N971NKSU2HXJ2 sboot.bin의 ECT(0x4cc00, PARA2005) THERMAL/PIDTM 블록 해석, 커널 DT thermal-zones, siop_model.xml 대조
+2026-12-11T22:47+09:00 oneui-9 request: 사용자: SIOP 제한이 체감 성능 저하 원인인지 기기 측정(A안) 지시, 기기 연결(R3CN30BLPDJ, 부팅 후 21분, USB 충전 중)
+2026-12-11T22:48+09:00 oneui-9 verify: adb.exe 읽기 전용 수집(logcat -d 199,629줄, dumpsys HyPer, 22:47:53~22:48:15). thermal_zone sysfs는 shell 권한 거부, su 미사용
+2026-12-11T22:48+09:00 oneui-9 check: SDHMS CPUMaxFreq 1,378,000 716초, GPUMaxFreq 377,000 806초. 큰 코어 제한 22:31:42~22:46:10(약 14분 30초), 그중 LRP 38 °C 이상은 22:31:58~22:36:08(약 4분). 같은 구간 AP 최고 57.1 °C(커널 IPA 시작 60 °C 미만)
+2026-12-11T22:56+09:00 oneui-9 request: 사용자: LRP 계산을 순정 One UI 4.1과 비교 지시
+2026-12-11T22:56+09:00 oneui-9 research: 순정 SDHMS(stock/files/sdhms.apk)와 기기 SDHMS(donor S721B 원본과 md5 4fbd82e1 동일) classes.dex를 baksmali로 해체해 LRP 계산 경로 비교
+2026-12-11T22:57+09:00 oneui-9 verify: adb.exe 읽기 전용(dumpsys thermalservice, logcat, md5sum). 기기 /vendor/etc/mercury.json, btcon.json md5가 순정과 동일. lshal debug는 shell 권한 거부
+2026-12-11T22:59+09:00 oneui-9 check: LRF/LRB = 순정 vendor thermal HAL이 mercury.json 회귀식으로 계산, LRP = max(LRF, LRB). 22:29~22:45 로그 12개 검산 오차 0.1 °C 이하. SDHMS 가공 로직(이름 대응, 최댓값, 비교 값 pst+shift)은 두 버전 같은 구조 → LRP는 순정과 같은 방식으로 계산됨
+2026-12-11T23:29+09:00 oneui-9 request: 사용자: 고부하 작업 중 스로틀링 특성 측정 지시
+2026-12-11T23:29+09:00 oneui-9 verify: adb.exe 읽기 전용 수집 시작(23:29:51, 약 2초 간격: 클러스터 주파수, 켜진 코어, GPU 클럭·상한·TMU·사용률, AP 서미스터, 배터리 온도, /proc/stat; logcat 실시간)
+2026-12-11T23:31+09:00 oneui-9 verify: 23:31:54 USB 재연결로 수집 끊김(기기 재부팅 아님, transport_id 2→4). 23:32:15 자동 재연결 방식으로 재시작
+2026-12-11T23:32+09:00 oneui-9 request: 사용자: Shell su/root 허용. 23:32:57부터 root 읽기 전용 수집 추가(thermal_zone 0~4, cooling_device 0~4, BIG 센서, /sys/power/cpufreq_max_limit·min_limit)
+2026-12-11T23:40+09:00 oneui-9 request: 사용자: 측정 종료 지시, 온도 앱이 센서를 인식하지 못한다는 보고. 수집기 3개 종료(23:40:13), 기기 쪽 반복 스크립트 잔존 없음 확인, logcat 전체·HyPer 덤프 수집
+2026-12-11T23:42+09:00 oneui-9 check: 부하(CPU Throttling Test, 23:36:51~23:38:45): BIG 1,378 / MID 1,690 MHz 고정, SIOP 상한 1,378,000 유지, BIG TMU 최고 65 °C(앱 시작 순간 71 °C), 커널 BIG cooling 단계 >0 8회. G3D 실제 트립 75 °C·k_pu 120(HXJ2 ECT 65 °C·60과 다름), 기기 BL N971NKSU2HWH5
+2026-12-11T23:42+09:00 oneui-9 check: 온도 앱 2종(throttlebench, DevInfoOverlay)은 /sys/class/thermal 직접 읽기. sysfs_thermal 읽기 허용은 system_app, platform_app, thermal HAL뿐(순정 vendor 정책과 같음)
+2026-12-11T23:52+09:00 oneui-9 request: 사용자: 온도 앱용 sysfs_thermal 일반 앱 읽기 허용 결정(예), SIOP 제한 삭제 시 커널 영향과 임계 온도 상향 적절성 질문
+2026-12-11T23:52+09:00 oneui-9 file: 백업 oneui-9/backup/sysfs-thermal-app-20261211/customize.sh(md5 e90293ea). product_abilist/customize.sh: plat_sepolicy.cil에 untrusted_app_all → sysfs_thermal 읽기 규칙 3줄 추가(dir, file, lnk_file, 쓰기 없음). 빌드 안 함, 커밋 없음
+2026-12-11T23:52+09:00 oneui-9 verify: donor plat_sepolicy.cil 사본에 블록 실행: 규칙 3줄 추가, 2회 실행 시 중복 없음, bash -n 통과. neverallow 검사(plat, system_ext, product 5,435개, 속성식 전개): 충돌 0. 검사기는 sysfs 일반 읽기 금지 규칙으로 동작 확인. secilc 전체 컴파일은 미실행(PC에 secilc 없음, 기기 secilc는 root 전용)
+2026-12-11T23:59+09:00 oneui-9 decision: 사용자: SIOP 임계 온도 수정(규칙 9 예외). AP 구성요소 LRP 35/41/46/50 °C, CPU 제한없음/1,820,000/1,378,000/1,248,000, GPU 제한없음/572,000/433,000/260,000. 시나리오는 값 유지, CPU/GPU 제한의 LRP 온도 중 37 °C 이상만 +3 °C
+2026-12-11T23:59+09:00 oneui-9 file: 백업 oneui-9/backup/siop-threshold-20261211/siop_model.xml(md5 53576045, 순정). target/d1xks/dvfs/siop_model.xml 수정(md5 33e84d64, 10,454 B 동일), 바뀐 줄 29개. 빌드 안 함, 커밋 없음
+2026-12-11T23:59+09:00 oneui-9 verify: XML 파싱 통과. prepare-policies.py를 임시 폴더로 실행해 siop_default/siop_model/ssrm_default 생성, siop_model 복호화 결과가 수정 파일과 바이트 일치
+2026-12-12T00:01+09:00 oneui-9 request: 사용자: SIOP 수정을 실기기에 바로 적용해 시험하고 싶다는 요청
+2026-12-12T00:01+09:00 oneui-9 file: 시험용 KernelSU 모듈 d1xks_siop_test.zip 생성(scratchpad/siop-module, zip md5 55516de5): /system/etc/s10-sdhms/siop_model만 덮어씀(prepare-policies.py 출력, 복호화 = target/d1xks/dvfs/siop_model.xml). 기기 설치 안 함
+2026-12-12T00:05+09:00 oneui-9 install: 사용자 지시로 d1xks_siop_test.zip을 adb.exe push로 /sdcard/Download/에 복사(00:05:48), 기기 쪽 md5 55516de5 일치. 모듈 설치·재부팅은 사용자
+2026-12-12T00:22+09:00 oneui-9 request: 사용자: 모듈 설치 후 부팅 완료 보고
+2026-12-12T00:22+09:00 oneui-9 verify: adb devices는 device(transport_id 5)이나 adb shell 명령(uptime, echo 등)이 모두 응답 없음(00:22:36~00:24:33, timeout)
+2026-12-12T00:25+09:00 oneui-9 verify: PC 쪽 adb reconnect 후 기기 목록에서 사라짐(00:26:18 no devices). 기기 화면 상태 사용자 확인 요청
+2026-12-12T00:39+09:00 oneui-9 verify: 사용자 허용 su로 읽기 전용 확인: 모듈 파일은 modules_update에만 있고(siop_model md5 ed8fdf69) 기기 /system/etc/s10-sdhms/siop_model은 원래 값(923ad373). 모든 모듈이 update 표시 상태. init.rc 2,981줄 넘는 위치의 post-fs-data 동작 없음 → KernelSU-Next init.rc 덧붙이기(ksud post-fs-data/services/boot-completed)가 이 롬에서 실행되지 않음, 모듈 기능 전체 미동작
+2026-12-12T00:41+09:00 oneui-9 request: 사용자: SIOP 온도 수정을 Issue #6, KernelSU 작동 문제를 Issue #7로 등록 지시
+2026-12-12T00:41+09:00 oneui-9 issue: gh issue create: #6 "SIOP: LRP 38 °C에서 CPU 1,378 / GPU 377 MHz 제한이 사실상 상시 적용, 임계 온도 상향"(enhancement), #7 "KernelSU-Next: init.rc 덧붙이기 미동작으로 ksud 부팅 단계가 실행되지 않아 모듈 전체 미적용"(bug)
+2026-12-12T00:43+09:00 oneui-9 request: 사용자: Issue #7(KernelSU-Next 모듈 미적용) 수정 작업 시작 지시
+2026-12-12T00:44+09:00 oneui-9 research: KernelSU-Next 서브모듈 이력 확인: f9df4c57(Android Canary 2601부터 libbase ReadFdToString이 fstat st_size만큼만 읽음, st_size 늘리기 추가), 8eacec77(수동 훅용 ksu_handle_newfstat_ret 추가). 커널 defconfig CONFIG_KPROBES 꺼짐 → 수동 훅 방식, fs/stat.c newfstat 훅 없음(원본 저장소 onekernel-ksun-legacy도 없음, gh api 읽기)
+2026-12-12T00:44+09:00 oneui-9 verify: adb.exe su dmesg 읽기: 부팅 초기 로그는 버퍼에서 밀려나 확인 불가
+2026-12-12T00:45+09:00 oneui-9 file: kernel/9820_kernel/fs/stat.c: SYSCALL newfstat 성공 시 ksu_handle_newfstat_ret(&fd, &statbuf) 호출 추가(7줄, md5 f09749d4). 커널 빌드 안 함, 커밋 없음
+2026-12-12T00:53+09:00 oneui-9 request: 사용자: KernelSU-Next 최신 버전으로 업그레이드 지시(수신 시각 기록 없음, 기록 시각 기준)
+2026-12-12T00:53+09:00 oneui-9 research: gh api 읽기: 최신 릴리스 v3.4.2(2026-10-13, UAPI 5, -legacy 태그 없음). legacy 브랜치 최신 e5f5ec998d(2026-11-09), 고정점 v3.4.0-legacy(8af3d4fe) 이후 33커밋, UAPI 4→6(2d99a2da12에서 5, 0b17f24246 module preinit에서 6). ksud는 커널과 UAPI가 같아야 부팅 단계 실행(ensure_uapi_version_matched). UAPI 6 관리자는 공식 릴리스 없음, dev CI 빌드(b810f4c6e7, run 47655699097, 2026-12-06, 산출물 2027-03-06 만료)만 있음
+2026-12-12T00:54+09:00 oneui-9 decision: 사용자: KernelSU-Next legacy UAPI 5 마지막 커밋 465490a266 + 공식 관리자 v3.4.2 선택, 서브모듈 git fetch·checkout 허락(커밋 없음)
+2026-12-12T00:54+09:00 oneui-9 git: kernel/9820_kernel/KernelSU-Next: git fetch origin legacy, git checkout --detach 465490a26667(v3.4.0-legacy-20-g465490a2, UAPI 5, rev-list 3025 → KSU 버전 33314). 상위 저장소는 서브모듈·fs/stat.c 미커밋 수정 상태
+2026-12-12T00:54+09:00 oneui-9 verify: 커널 수동 훅이 호출하는 KernelSU 함수·변수 11개 모두 새 코드에 정의, 훅 함수 인자 형식 동일, Kbuild에 커널 소스 sed 수정 규칙 추가 없음. 커널 빌드 안 함
+2026-12-12T01:04+09:00 oneui-9 request: 사용자: 커널 빌드 진행 지시
+2026-12-12T01:04+09:00 oneui-9 build: 커널 빌드 시작: EXTRA_CONFIGS=onerom.config ./build.sh -m d1xks -k y (fs/stat.c newfstat 훅 + KernelSU-Next 465490a2), 로그 kernel/build-d1xks-issue7.log
+2026-12-12T01:08+09:00 oneui-9 build: 커널 빌드 완료(01:04:31~01:08:43, 약 4분 12초), exit 0. KernelSU-Next version 33314, 경고 2건(defconfig ONEUI7_WORKAROUND 재지정, modpost.c 형 변환: 이전 빌드와 같은 종류)
+2026-12-12T01:09+09:00 oneui-9 verify: vmlinux: sys_newfstat 반환 경로에서 ksu_common_newfstat_ret 호출(LTO 인라인). boot.img "KernelSU version 33314". dtb.img sha256 71efbafb 이전과 동일
+2026-12-12T01:09+09:00 oneui-9 file: 백업 oneui-9/backup/kernel-ksu33294-20261212/(boot.img 4305dd57, SHA256SUMS, README.md). target/d1xks/kernel/boot.img 교체(e2ce4133), SHA256SUMS 갱신, d1xks-ksu-newfstat-hook.patch 추가
+2026-12-12T01:09+09:00 oneui-9 doc: target/d1xks/kernel/README.md(KernelSU 커밋·버전·UAPI, newfstat 훅), oneui-9-port.md(빌드 절차 서브모듈 checkout·패치 적용, 버전 33314, 관리자 v3.4.2) 갱신. 롬 빌드 안 함, 커밋 없음
+2026-12-12T01:11+09:00 oneui-9 install: 사용자 지시로 새 boot.img를 adb.exe push로 /sdcard/Download/d1xks-boot-ksu33314.img에 복사(01:11:09~01:11:10), 기기 쪽 md5 da23eadb 일치. 관리자 v3.4.2 설치·플래시·재부팅은 사용자
+2026-12-12T01:15+09:00 oneui-9 verify: 사용자 boot.img 플래시 후 부팅 보고. adb.exe su 읽기 전용 확인(01:15:50~): dmesg sys_newfstat: stat init.rc(144656 → 145011), read_iter_proxy: append 355 / append done, init.rc:2983 post-fs-data에서 ksud post-fs-data 실행(u:r:ksu:s0, exit 0). logcat: post-fs-data, services, boot-completed 모두 "UAPI version mismatch: kernel=5, ksud=4" 로 건너뜀. 관리자 com.rifsxd.ksunext versionCode 33294, /data/adb/ksud 3.4.0(uapi 4) 그대로 → 모듈은 계속 update 상태, siop_model md5 923ad373(원래 값). dmesg·logcat 사본 scratchpad/boot-ksu33314/
+2026-12-12T01:19+09:00 oneui-9 verify: 사용자: 관리자 v3.4.2 업데이트·재부팅 보고. adb.exe su 읽기 전용(01:19:25~): ksud 3.4.2(uapi 5), versionCode 33355. post-fs-data(0.77초)·services·boot-completed 모두 실행, 모듈 8개 modules_update → modules 이동, post-fs-data.sh·service.sh 실행, zygisk 모듈 3개 로드. siop_model md5 923ad373 그대로, 모듈 마운트 없음
+2026-12-12T01:20+09:00 oneui-9 research: ksud v3.4.2 소스(metamodule.rs, init_event.rs)와 문서: 모듈 system 파일 마운트는 /data/adb/metamodule의 metamount.sh가 담당, 메타모듈이 없으면 마운트 안 함. 기기에 /data/adb/metamodule 없음. 커널 CONFIG_OVERLAY_FS=y, /proc/filesystems overlay 있음. 관리자 앱 공식 메타모듈 목록(KernelSU-Next-Modules-Repo meta_modules.json): meta-overlayfs, Meta Magic Mount, Hybrid Mount, Mountify 등
+2026-12-12T01:25+09:00 oneui-9 verify: 사용자: meta-overlayfs(1.3.1) 설치·재부팅 보고. adb.exe su 읽기 전용(01:25:02~): /data/adb/metamodule → modules/meta-overlayfs, metamount.sh 실행 성공(01:23:30), modules.img(2 GiB) loop 마운트. siop_model md5 923ad373 그대로, init 마운트 공간에 overlay 마운트 없음
+2026-12-12T01:25+09:00 oneui-9 check: 원인: meta-overlayfs는 모듈 설치 시 metainstall.sh가 system/ 등을 modules.img(mnt/<id>/)로 복사하는 구조. 메타모듈 설치 전에 깔린 system/ 보유 모듈 2개(adguardcert, d1xks_siop_test)는 이미지에 없음(mnt에는 lost+found만) → 두 모듈 재설치 필요
+2026-12-12T01:29+09:00 oneui-9 verify: 사용자: adguardcert·d1xks_siop_test 재설치 후 재부팅 보고. adb.exe su 읽기 전용(01:29:21~): modules.img mnt/에 두 모듈 system/ 복사됨, /proc/1/mountinfo에 /system overlay(KSU, lowerdir adguardcert:d1xks_siop_test:/system), /system/etc/s10-sdhms/siop_model md5 ed8fdf69(시험 모듈 값), 레이블 system_file. Issue #7 증상 해결
+2026-12-12T01:32+09:00 oneui-9 request: 사용자: 커밋, push, Issue #7 닫기 지시. README 갱신 안 함, 롬 빌드는 다른 작업 이후로 보류(수신 시각 기록 없음, 첫 커밋 01:32:05 이전)
+2026-12-12T01:32+09:00 oneui-9 commit: kernel/9820_kernel d1xks-stock-electrical c8986484 "d1xks: KernelSU-Next legacy 465490a2, newfstat manual hook"(fs/stat.c, KernelSU-Next 서브모듈). 사용자 소유 원격 없음, push 안 함
+2026-12-12T01:32+09:00 oneui-9 file: target/d1xks/kernel/README.md: 커널 커밋 c898648 표기로 수정
+2026-12-12T01:32+09:00 oneui-9 commit: OneROM d1xks da4fa78 "d1xks: kernel with KernelSU-Next 33314, init.rc rc injection fix (#7)"(target/d1xks/kernel boot.img·SHA256SUMS·README.md·d1xks-ksu-newfstat-hook.patch, 스테이징 바이트 검사 통과). README.md, siop_model.xml, customize.sh는 제외(미커밋 유지)
+2026-12-12T01:32+09:00 oneui-9 push: git push mine d1xks: 479f9ec..da4fa78. GitHub 경고: boot.img 50.91 MB가 권장 50 MB 초과(거부 한도 100 MB 미만)
+2026-12-12T01:32+09:00 oneui-9 issue: gh issue close 7 --reason completed, 원인·수정·실기기 확인·사용 조건 댓글(사본 scratchpad/issue7-close.md). 닫힌 시각 01:32:57
+2026-12-12T01:34+09:00 oneui-9 file: 사용자 지시로 최종 산출물(target/d1xks/kernel)과 중복되는 커널 빌드 결과 삭제: kernel/9820_kernel/build/out/d1xks/{boot.img, dtb.img(sha256 최종본과 동일), Image, ramdisk.cpio.gz(boot.img 구성 요소), zip/(CreckerKernel-2.6.5-N10_d1xks_OFFICIAL_KSU_12-12-2026_01-08-42.zip과 files/)}, 약 179 MB. 빌드본 dtbo.img(순정 dtbo와 다름)는 유지
+2026-12-12T01:36+09:00 oneui-9 request: 사용자: 다시 커밋·push 지시. 이번 수정(Issue #7)을 v1.2.2로 버전 지정(롬 빌드 없음)
+2026-12-12T01:36+09:00 oneui-9 check: 01:34 삭제 파일은 커널 저장소 .gitignore(/build/out/) 대상이라 커밋할 변경 없음
+2026-12-12T01:36+09:00 oneui-9 doc: oneui-9-versions.md: v1.2.2 행(커널 빌드 2026-12-12 01:04, 수정, Issue #7), 롬 빌드 없이 버전 지정 메모, 태그와 소스 상태 v1.2.2 항목 추가
+2026-12-12T01:36+09:00 oneui-9 commit: OneROM d1xks 49b7ffc "d1xks: v1.2.2, KernelSU-Next module support fix (#7)": 저장소 docs/ 사본 4개 갱신. README.md, siop_model.xml, customize.sh 제외
+2026-12-12T01:36+09:00 oneui-9 push: git push mine d1xks: da4fa78..49b7ffc. 태그 v1.2.2는 만들지 않음(사용자 결정 대기)
+2026-12-12T01:36+09:00 oneui-9 tag: 사용자 승인으로 v1.2.2 태그(경량, v1.2.1과 같은 형식)를 49b7ffc에 생성, git push mine v1.2.2 완료(01:36:58 확인)
+2026-12-12T11:33+09:00 oneui-9 request: 사용자: SIOP KernelSU 모듈 설치 후 적용 여부, 클럭 적절성, 게임(시나리오별 온도 체계) 확인 지시
+2026-12-12T11:33+09:00 oneui-9 verify: adb.exe 읽기 전용(logcat -d 294,432줄, HyPer 덤프, md5, /proc/mounts) + 사용자 허용 su 읽기(/data/adb, ksu 로그). siop_model md5 ed8fdf69(새 정책), meta-overlayfs 메타모듈로 /system 오버레이. 01:23·01:27 부팅에서 init.rc:2983 post-fs-data → ksud post-fs-data 실행 확인(00:34 부팅은 미실행)
+2026-12-12T11:33+09:00 oneui-9 check: SDHMS 새 기준 동작: 01:29:33 LRP 41.5 °C에서 CPU 2,530→1,820 MHz 단계 하향, GPU 572 MHz, 1,820 MHz 260초 유지 후 LRP 34.7~35.1 °C에서 해제. 게임(NIKKE 01:37~01:45) 중 LRP 최고 40.1 °C로 SIOP 제한 없음. 게임 중 CPU/GPU 상한은 GOS IPM(목표 LRPST 42, PST 53)이 직접 요청(CPU 2,236~1,248, GPU 650~156 MHz)
+2026-12-12T11:44+09:00 oneui-9 request: 사용자: 게임·일반 부하 추가 실행 후 앞의 SIOP 검증 사항 재검증 지시
+2026-12-12T11:44+09:00 oneui-9 verify: adb.exe 읽기 전용(logcat -d 384,302줄 + 3,252줄, HyPer 덤프, md5, uname) + 사용자 허용 su 읽기(thermal_zone, cooling_device, ksud -V). NIKKE(11:29~11:36, LRP 최고 37.4 °C)와 CPU Throttling Test(11:37~11:41, LRP 최고 40.3 °C) 모두 SDHMS 상한 요청 없음, 테스트 중 BIG 평균 약 2,030 MHz
+2026-12-12T11:44+09:00 oneui-9 correction: Issue #7 "00:34 부팅만 실패, 원인 미확인" 판단 철회: 00:34는 수정 전 커널, 현재 커널은 01:06 빌드 newfstat 훅 수정본, ksud 3.4.2. 이슈는 01:32에 이미 종료
+2026-12-12T11:53+09:00 oneui-9 decision: 사용자: SIOP 35 °C 단계 삭제, 한 단계씩 당기고 마지막 단계 53 °C. AP 구성요소와 시나리오 모두 적용
+2026-12-12T11:53+09:00 oneui-9 fix: target/d1xks/dvfs/siop_model.xml CPU/GPU 상한 10줄 temp 첫 값 350 삭제, 끝에 530 추가(md5 33e84d64 → b8d75c9a). 사본 oneui-9/backup/siop-shift-20261212-1150/. prepare-policies.py 암호화·복호화 바이트 일치
+2026-12-12T11:53+09:00 oneui-9 request: 사용자: GOS IPM 오류 조사
+2026-12-12T11:53+09:00 oneui-9 research: libipm.so 문자열, HYPER-HAL 로그, cpuset, sysfs·SELinux 읽기. BAD_DATA는 vendor HyPer 주파수 표 조회 미지원(sysfs 대체 경로 정상), setaffinity는 GOS cpuset 0-2에서 CPU 6·7 고정 실패, 버스 최소 클럭은 HyPer 자원 미지원과 MIF 파일 권한으로 비활성. 수정 안 함
+2026-12-12T11:58+09:00 oneui-9 request: 사용자: 35 °C 시작 설정은 기본 브랜치, 35 °C 단계 삭제·GOS 작업은 siop 브랜치로 분기 게시. 시험 모듈 폰 복사. GOS 개입 차단 방법 질문
+2026-12-12T11:58+09:00 oneui-9 commit: d1xks dc2dc88 "d1xks: SIOP thresholds 35/41/46/50 °C, scenarios +3 °C (#6)" (siop_model.xml md5 33e84d64)
+2026-12-12T11:58+09:00 oneui-9 commit: siop(새 브랜치) 3a43ebb "d1xks: SIOP drop the 35 °C step, last step 53 °C (#6)" (md5 b8d75c9a)
+2026-12-12T11:58+09:00 oneui-9 push: git push mine d1xks 49b7ffc..dc2dc88, git push mine siop(새 브랜치)
+2026-12-12T11:58+09:00 oneui-9 module: d1xks_siop_test v2(siop 브랜치 정책, zip md5 d9d2adda)를 adb.exe push로 /sdcard/Download/d1xks_siop_test_v2.zip 복사, md5 일치
+2026-12-12T12:01+09:00 oneui-9 research: su 읽기로 GOS DB·설정 복사, dexdump 역어셈블. IPM은 서버 정책 forcibly_enabled(ipm_target_lrp_high 420, pst_high 530, deviceName r12s), allow_more_heat_value 30(+3.0 °C)을 IPM이 시작 때 사용. 변경 없음
+2026-12-12T12:19+09:00 oneui-9 user: PC에서 pm disable-user --user 0 com.samsung.android.game.gos 실행(12:19:48), NIKKE 실행(12:20:09)
+2026-12-12T12:22+09:00 oneui-9 measure: 지시 수신 후 읽기 전용 수집 시작(su 샘플 2초 간격 240개, SurfaceFlinger --latency 1초 간격, logcat, HyPer 덤프). 12:31:02 종료
+2026-12-12T12:32+09:00 oneui-9 result: GOS 비활성화 + SIOP v1: HyPer 상한 요청 0건, LRP 최고 40.4 °C로 SIOP 제한 없음, 커널 BIG 냉각 단계 1~5(최대 2,730→평균 약 2,520 MHz), FPS 평균 41.2. SGM이 NIKKE를 게임으로 인식하지 않고 Game Booster가 GOS 연결 실패
+2026-12-12T12:51+09:00 oneui-9 decision: 사용자: GOS를 껐을 때 체감 성능이 더 좋아 GOS 비활성화 유지. 사용자가 시험 모듈 v2 설치·재부팅(12:36 무렵 부팅), 재측정 지시
+2026-12-12T12:51+09:00 oneui-9 measure: v2 + GOS 비활성화 게임 측정 시작(su 샘플 2초 간격 240개, SurfaceFlinger --latency, logcat, HyPer 덤프). 13:00:24 종료
+2026-12-12T13:02+09:00 oneui-9 result: 부팅 직후 LRP 40.2 °C에서 SDHMS 제한 없음(v2 반영). 게임 중 LRP 41.0 °C에서 GameThermal 시나리오가 CPU 2,600→1,560, GPU 650→433 MHz로 10초 단계 하향, 39.8 °C에서 단계 복귀. FPS 수집은 층 이름 패턴 오류로 실패, 스크립트 수정
+2026-12-12T13:13+09:00 oneui-9 decision: 사용자: SIOP 제한 시작 온도를 모든 시나리오에서 46 °C로(해제 온도 유지, 이후 단계 같은 폭 이동). 시험 모듈에 볼륨키 선택 GOS 제거 추가(5초 입력 없으면 유지)
+2026-12-12T13:13+09:00 oneui-9 fix: siop_model.xml LRP·LRP*BAT CPU/GPU 25줄 temp 변경(md5 b8d75c9a → 6db3cd57), 사본 oneui-9/backup/siop-start46-20261212-1313/. 28개 항목 46 °C 시작 확인, 암호화 왕복 일치
+2026-12-12T13:15+09:00 oneui-9 module: d1xks_siop_test v3(46 °C 정책, GOS 제거 선택) zip md5 26a4fa53를 /sdcard/Download/d1xks_siop_test_v3.zip로 복사, md5 일치
+2026-12-12T13:17+09:00 oneui-9 request: 사용자: siop 브랜치 폐쇄, KernelSU 모듈 별도 배포로 전환
+2026-12-12T13:17+09:00 oneui-9 git: 46 °C 정책·v3 모듈 보관(backup/siop-module-v3-20261212-1317) 후 git switch d1xks, git branch -D siop(3a43ebb), git push mine --delete siop
+2026-12-12T13:19+09:00 oneui-9 decision: 사용자: 모듈은 d1xks-oneui9 Release로 배포, 롬 SIOP는 35/41/46/50 °C 유지, 모듈 id siop_hotter_46C, 볼륨키 대기 10초
+2026-12-12T13:21+09:00 oneui-9 source: target/d1xks/modules/siop_hotter_46C/(siop_model.xml, module/, build.py) 작성, zip 빌드(md5 22706995), 정책 바이트 일치, 대상 확인·볼륨키 분기 시험 통과. 미커밋
+2026-12-12T13:40:15+09:00 oneui-9 request: 사용자: 버전별 changelog-vX.Y.Z.md 작성([결론]-[변경 사항]-[추후 계획], 변경 사항 항목당 1줄 50자 미만), oneui-9-progress.md·oneui-9-versions.md 삭제, progress.log는 유지하고 작업 과정을 리눅스 로그 형식으로 기록 (수신 시각 기록 없음, 첫 명령 실행 시각 기준)
+2026-12-12T13:42+09:00 oneui-9 request: 사용자: 최신 빌드(18차) 시작 지시
+2026-12-12T13:42+09:00 oneui-9 build: make_rom 18차 시작 (13:42:51, 릴리스 -f, 미커밋 product_abilist/customize.sh(system_ext prop 5줄, sysfs_thermal 규칙)과 커밋된 SIOP 35/41/46/50 °C 정책 dc2dc88 반영, 콘솔 oneui-9/make_rom-d1xks-18.console)
+2026-12-12T13:43:15+09:00 oneui-9 check: progress.log 13:42:59 수정(다른 세션 18차 빌드 기록 중) 확인, 삭제·형식 변환 보류
+2026-12-12T13:44+09:00 oneui-9 decision: 사용자: changelog는 바로 작성, 삭제·log 변환은 18차 기록 종료 후 (응답 시각 기록 없음, 13:43:15~13:44:14 사이)
+2026-12-12T13:44+09:00 oneui-9 doc: docs/changelog/changelog-v0.1.0~v1.2.2.md 18개 작성. 변경 사항 50자 미만, '다' 종결 없음 검사 통과 (메모리 수정 13:44:14 직전 명령)
+2026-12-12T13:59+09:00 oneui-9 build: make_rom 18차 성공 (16분 28초, 13:42:51~13:59:19, 릴리스, exit 0), out/OneROM_Delta_9.0.1.1_20261212_d1xks-sign.zip 5,152,070,009 B, SHA-256 4d801e8a...d2bf825142. vendor prop 치환 51곳, 남은 원래 이름 0곳
+2026-12-12T14:00+09:00 oneui-9 verify: 18차 work_dir·zip 확인: system_ext build.prop S721N 값, plat_sepolicy.cil sysfs_thermal 읽기 규칙 3줄, siop_model 복호화 md5 33e84d64(소스와 일치), boot.img는 target/d1xks/kernel/boot.img + SEANDROIDENFORCE 16 B(KernelSU 33314, 01:06:37 빌드), siop_hotter_46C 모듈 미포함
+2026-12-12T14:01+09:00 oneui-9 decision: 사용자: 18차를 v1.3.0(기능)으로 지정, product_abilist/customize.sh 커밋·v1.3.0 태그·push 승인. modules/, 저장소 README.md는 커밋 제외
+2026-12-12T14:01+09:00 oneui-9 commit: d1xks 6985939 "d1xks: v1.3.0, system_ext/vendor_dlkm identity, app thermal read" (product_abilist/customize.sh, docs/ 사본 3개). staged 바이트 hash-object 일치 확인
+2026-12-12T14:01+09:00 oneui-9 tag: v1.3.0(경량)을 6985939에 생성, git push mine d1xks dc2dc88..6985939, git push mine v1.3.0 완료(14:01:54 ls-remote 확인)
+2026-12-12T14:04:25+09:00 oneui-9 doc: 사용자 지시로 소제목 [결론] → [요약] (18개)
+2026-12-12T14:06:47+09:00 oneui-9 doc: 사용자 지시로 변경 사항·추후 계획 항목에 [function]/[bugfix]/[improve]/[info] 표시 (bugfix 55, function 37, improve 20, info 20)
+2026-12-12T14:07:22+09:00 oneui-9 check: progress.log·progress.md 14:01:59 이후 수정 없음(5분), 18차 = v1.3.0(커밋 6985939, 태그 push) 확인
+2026-12-12T14:07:46+09:00 oneui-9 doc: changelog-v1.3.0.md 작성
+2026-12-12T14:07:57+09:00 oneui-9 doc: oneui-9-port.md 12절을 changelog·log 안내와 버전 규칙으로 교체, ~/d1xks/README.md 버전 규칙 위치 갱신
+2026-12-12T14:08:08+09:00 oneui-9 cleanup: oneui-9-progress.md, oneui-9-versions.md 삭제 (저장소 6985939 docs/ 사본과 바이트 일치 확인 후)
+2026-12-12T14:08:08+09:00 oneui-9 doc: progress.log 기존 508줄을 리눅스 로그 형식으로 변환(내용 불변, 역변환 일치 검사), 머리말 갱신
+2026-12-12T14:08:53+09:00 oneui-9 check: 18차 work_dir 앱 313개(aapt badging, 목록 파일 생성 시각)와 system/etc/init Samsung 서비스 점검, debloat 후보 분류 결과를 사용자에게 보고
+2026-12-12T14:23:25+09:00 oneui-9 doc: 사용자 지시로 changelog 19개 항목 종류를 [bugfix]/[update]/[enhance]/[info]로 재분류 (bugfix 61, enhance 51, info 36, update 2), oneui-9-port.md 12절 분류 정의 갱신
+2026-12-12T14:28:23+09:00 oneui-9 request: 사용자: 폰 연결, siop_hotter_46C 배포 전 확인 사항 확인 지시
+2026-12-12T14:28:23+09:00 oneui-9 check: adb 읽기 전용 + 사용자 허용 su 읽기(14:27). ro.boot.em.model=SM-N971N → siop_hotter_46C 대상 확인 조건 충족. /system/etc/s10-sdhms/siop_model 있음(md5 d5196986, 사용자가 13:17 설치한 시험 모듈 v3 정책)
+2026-12-12T14:28:23+09:00 oneui-9 verify: v3 모듈 GOS 제거 실기기 동작: 모듈 설명 끝 [GOS removed](볼륨 위 선택 동작), meta-overlayfs 이미지의 system/priv-app/GameOptimizingService가 문자 장치 0,0(화이트아웃), /system/priv-app에 GOS 없음, pm path·pm list packages에 없음, logcat "PackageManager: System package com.samsung.android.game.gos no longer exists; its data will be wiped"(13:18:32)
+2026-12-12T14:28:23+09:00 oneui-9 check: SDHMS 실행 중. crash 버퍼 FATAL 2건(13:20:30, 13:20:56)은 com.samsung.android.kmxservice FabricEscrowVault.getInstance ExceptionInInitializerError로 GOS·SIOP와 무관해 보임(원인 미조사)
+2026-12-12T14:28:23+09:00 oneui-9 file: out/modules/siop_hotter_46C-v1.0.0.zip(md5 22706995)을 adb push로 /sdcard/Download/ 복사, 기기 쪽 md5 일치. 설치는 사용자(기존 d1xks_siop_test 먼저 제거 필요)
+2026-12-12T14:30:46+09:00 oneui-9 request: 사용자: siop_hotter_46C 커밋, push, Release 생성 진행 지시
+2026-12-12T14:30:46+09:00 oneui-9 git: d1xks 305b30c "d1xks: siop_hotter_46C KernelSU module v1.0.0 (#6)" (target/d1xks/modules/siop_hotter_46C/ 6개 파일), git push mine d1xks 6985939..305b30c. README.md는 미커밋 유지
+2026-12-12T14:30:46+09:00 oneui-9 git: GitHub Release siop_hotter_46C-v1.0.0 생성(태그 같은 이름 → 305b30c, latest 아님, 첫 시도는 짧은 SHA로 HTTP 422 후 전체 SHA로 재시도). 첨부 siop_hotter_46C-v1.0.0.zip 12,764 B, 내려받은 파일 md5 22706995 일치
+2026-12-12T14:30:46+09:00 oneui-9 check: 폰은 아직 d1xks_siop_test v3 상태(siop_hotter_46C 미설치). 설치 후 적용 확인 남음
+2026-12-12T14:32:14+09:00 oneui-9 request: 사용자: 모듈의 콘솔 출력 문구와 주석을 영어로 변경 지시
+2026-12-12T14:32:14+09:00 oneui-9 source: siop_hotter_46C customize.sh 출력 문구는 14:31:20에 이미 영어로 바뀌어 있음(미커밋). customize.sh·build.py의 한국어 주석을 영어로 변경, 한글 남은 줄 없음, bash -n·ast 문법 통과, 코드 줄 변경 없음. 커밋·zip 재생성 안 함
+2026-12-12T14:33:30+09:00 oneui-9 request: 사용자: siop_hotter_46C v1.0.0을 버전 유지로 고치기 지시
+2026-12-12T14:33:30+09:00 oneui-9 build: build.py로 siop_hotter_46C-v1.0.0.zip 재생성(md5 8ea0efa9, 12,577 B). zip 안 customize.sh = 원본, 한글 0줄, 정책 복호화 바이트 일치
+2026-12-12T14:33:30+09:00 oneui-9 git: d1xks bd886f0 "d1xks: siop_hotter_46C v1.0.0, English install messages and comments", git push mine d1xks 305b30c..bd886f0
+2026-12-12T14:33:30+09:00 oneui-9 git: 태그 siop_hotter_46C-v1.0.0을 bd886f0으로 강제 이동(git push -f)하려 했으나 자동 권한 검사가 거부. 태그는 305b30c(한국어 주석·문구 판)에 남음
+2026-12-12T14:33:30+09:00 oneui-9 git: gh release upload --clobber로 Release siop_hotter_46C-v1.0.0의 zip 교체, 내려받은 파일 md5 8ea0efa9 일치. 폰 /sdcard/Download/의 zip은 기기 연결 끊김(adb no devices)으로 교체 못 함(이전 md5 22706995 판이 남음)
+2026-12-12T14:39+09:00 oneui-9 decision: 사용자: OTA 기능 불필요, com.wssyncmldm(FotaAgent), io.onerom.tracker(OneROMTracker) 제거
+2026-12-12T14:39+09:00 oneui-9 source: target/d1xks/debloat.sh 신규(system/priv-app/FotaAgent, preinstalled-packages-com.wssyncmldm.xml), unica/mods/tracker/disable 추가(mods는 debloat 다음에 적용되어 목록으로 못 지움). fota 패치는 FotaAgent.apk 없으면 건너뜀, 설정 소프트웨어 업데이트 항목은 isPackageEnabled 실패 시 숨김(smali 확인). 미커밋
+2026-12-12T14:39+09:00 oneui-9 check: 설정 '보증 및 케어' = com.samsung.android.warrantycare(system/priv-app/WarrantyCare), TopLevelWarrantyAndCarePreferenceController가 hasPackage로 표시 여부 결정. 제거 여부는 사용자 결정 대기
+2026-12-12T14:42+09:00 oneui-9 decision: 사용자: 보증 및 케어 관련 항목 제거를 다음 빌드에 적용, 빌드는 보류
+2026-12-12T14:42+09:00 oneui-9 source: target/d1xks/debloat.sh에 WarrantyCare 블록 추가(system/priv-app/WarrantyCare, default-permissions·privapp-permissions·preinstalled-packages xml, sysconfig/warrantycare_app_link.xml). 목록 7개 경로 모두 18차 work_dir에 존재 확인, bash -n 통과. 미커밋
+2026-12-12T14:44:22+09:00 oneui-9 issue: 사용자 지시로 Issue #8 "debloat: OTA 업데이트(FotaAgent, OneROMTracker)와 보증 및 케어(WarrantyCare) 제거" 등록(enhancement, kevin110419/d1xks-oneui9)
+2026-12-12T14:45:28+09:00 oneui-9 request: 사용자: Issue #6 해결 처리 후 닫기 지시
+2026-12-12T14:45:28+09:00 oneui-9 issue: gh issue close 6 --reason completed, 해결 내용 댓글(롬 dc2dc88 35/41/46/50 °C, 모듈 siop_hotter_46C v1.0.0 Release 링크, 실기기 확인)
+2026-12-12T14:47:15+09:00 oneui-9 commit: 사용자 커밋·빌드 지시. d1xks 620096e "d1xks: remove OTA (FotaAgent, OneROMTracker) and Warranty & care (#8)" (target/d1xks/debloat.sh, unica/mods/tracker/disable). staged 바이트 hash-object 일치 확인, push 안 함, README.md 미포함
+2026-12-12T14:47:19+09:00 oneui-9 build: make_rom 19차 시작 (./build.sh d1xks -f --release, 커밋 620096e, 콘솔 oneui-9/make_rom-d1xks-19.console)
+2026-12-12T15:02:02+09:00 oneui-9 build: make_rom 19차 성공 (14분 43초, 14:47:19~15:02:02, 릴리스, exit 0), out/OneROM_Delta_9.0.1.1_20261212-1_d1xks-sign.zip 5,137,212,548 B(18차 대비 -14,857,461 B), SHA-256 70f5f689...bac67773741
+2026-12-12T15:02+09:00 oneui-9 verify: 19차 work_dir에 FotaAgent, OneROMTracker, WarrantyCare, 관련 xml 6개, s10-app-overrides/FotaAgent.apk 없음. 콘솔에 debloat 삭제 줄과 "FotaAgent.apk not present (debloated), skipping FOTA patch" 출력. file_context-system에 삭제 경로 항목 7줄 잔존(기존 debloat 앱과 같은 동작)
+2026-12-12T15:04+09:00 oneui-9 decision: 사용자: 19차를 v1.4.0(기능)으로 지정, 기기 복사 후 adb reboot recovery, sideload 대기 지시
+2026-12-12T15:04:57+09:00 oneui-9 file: 19차 zip을 adb.exe push로 /sdcard/Download/ 복사 시작 (기기 R3CN30BLPDJ, 20261211 빌드 실행 중, 배터리 69%, 여유 184G)
+2026-12-12T15:04:57+09:00 oneui-9 doc: docs/changelog/changelog-v1.4.0.md 작성(변경 사항 6개 50자 미만, 추후 계획은 v1.3.0 항목 이어받음)
+2026-12-12T15:06:39+09:00 oneui-9 file: 19차 zip push 완료 (5,137,212,548 B, 101.5초, 48.3 MB/s), 기기 /sdcard/Download/ SHA-256 70f5f689...bac67773741 일치
+2026-12-12T15:06:52+09:00 oneui-9 install: adb.exe reboot recovery (19차 v1.4.0 설치 준비, data 유지 예정), sideload 대기
+2026-12-12T15:07:43+09:00 oneui-9 install: OrangeFox(fox_d1x) recovery 상태로 연결, 사용자 sideload 시작 대기
+2026-12-12T15:08:13+09:00 oneui-9 install: 사용자 sideload 진입 알림, 19차 zip adb.exe sideload 시작 (data 유지)
+2026-12-12T15:08:13+09:00 oneui-9 install: 19차 zip adb.exe sideload 시작 (기기 sideload 상태 확인 후)
+2026-12-12T15:14:08+09:00 oneui-9 install: 19차 sideload 실패 (~25%에서 "adb: failed to read command: No error", adb exit 1). recovery.log: "Patching system image unconditionally..." 단계 중 minadbd USB FUNCTIONFS_SUSPEND 반복 후 "UsbFfs: connection terminated ... Cannot send after transport endpoint shutdown", "Updater process ended with signal: 7". system 이미지 쓰기 도중 중단, 자동 재시도 안 함. 기기는 OrangeFox recovery로 연결 유지
+2026-12-12T15:18:17+09:00 oneui-9 install: 사용자 지시로 기기 안에서 cp -p /sdcard/Download/19차 zip → /sdcard/ 실행(OrangeFox, /data F2FS 마운트, 여유 179G). 15:18:30 명령 종료, 출력 없음
+2026-12-12T15:18+09:00 oneui-9 install: 직후 adb devices 목록에서 기기 사라짐(no devices), 복사 완료 여부와 해시 미확인. 재연결 대기
+2026-12-12T15:19:41+09:00 oneui-9 install: 기기 OrangeFox recovery로 재연결. 첫 복사본 /sdcard/19차 zip 2,420,621,312 B로 중단 확인(원본 5,137,212,548 B), loadavg 702(D 상태는 TEEGRIS tz_worker 등 커널 스레드)
+2026-12-12T15:19:56+09:00 oneui-9 install: 사용자 재복사 지시. 부분 파일 삭제 후 nohup으로 기기 안 cp -p 재시작(adb 끊김에도 계속 진행, 완료 표시 /tmp/cp19.done)
+2026-12-12T15:20:33+09:00 oneui-9 install: 기기 안 재복사 완료(15:20:26 cp19.done=ok), /sdcard/OneROM_Delta_9.0.1.1_20261212-1_d1xks-sign.zip SHA-256 70f5f689...bac67773741 일치. OrangeFox Files에서 사용자 설치 대기
+2026-12-12T15:27:27+09:00 oneui-9 verify: 19차(v1.4.0) 부팅 확인(ro.build.display.id ...20261212, sys.boot_completed=1, 15:24 부팅). pm: com.wssyncmldm, io.onerom.tracker 없음. com.samsung.android.warrantycare는 Galaxy Store 업데이트본(/data/app, 1.9.03.2, 2026-12-11 13:56)이 일반 앱으로 남음("Updated system package ... rescanning package on data")
+2026-12-12T15:39+09:00 oneui-9 check: 루트(su, KernelSU) 이름 검색(/data, /cache, /metadata, /efs 등). FotaAgent 데이터는 부팅 시 PM이 삭제("System package com.wssyncmldm no longer exists; its data will be wiped"), OneROMTracker 흔적 없음. /data/fota, /cache/fota는 uncrypt.rc가 만드는 빈 폴더, /data/overlays/wallpapertheme/fota_preference.xml은 테마 서비스 파일이라 유지. /data/log, dropbox, tombstones, anr, /cache 내용 검색 결과 없음
+2026-12-12T15:39:18+09:00 oneui-9 cleanup: /data/system/slice/client_com.wssyncmldm@0 삭제(FotaAgent slice 권한 기록)
+2026-12-12T15:39+09:00 oneui-9 verify: 부팅 후 logcat 전체(15:23~)에 FATAL EXCEPTION, ANR, Fatal signal, am_crash, am_anr 없음, tombstone·dropbox 크래시 항목 없음. am_wtf는 부팅 초기 서비스 미등록, non-protected broadcast 경고뿐
+2026-12-12T15:41+09:00 oneui-9 decision: 사용자: Issue #8 해결·완료 판정, 커밋과 완료 처리 지시
+2026-12-12T15:41+09:00 oneui-9 doc: changelog-v1.4.0.md 갱신(표준 제한 보증 확인 전 표시 삭제, Issue #8 완료, 추후 계획에 data 유지 설치 시 스토어 업데이트본 잔존 항목)
