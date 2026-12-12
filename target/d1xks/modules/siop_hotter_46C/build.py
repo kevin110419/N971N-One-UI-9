@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
-# siop_hotter_46C KernelSU 모듈 zip 생성
-# - siop_model.xml(평문 정책)을 롬 빌드와 같은 방식으로 암호화해 system/etc/s10-sdhms/siop_model로 넣음
-#   (patches/product_abilist/sdhms/prepare-policies.py의 strip_complex_dex, transform 사용)
-# - 암호화 키는 대상 기기 SIOP 모델 이름: target/d1xks/sff.sh의 SEC_FLOATING_FEATURE_SYSTEM_CONFIG_SIOP_POLICY_FILENAME
-# - 결과: out/modules/siop_hotter_46C-<version>.zip
+# Build the siop_hotter_46C KernelSU module zip
+# - Encrypts siop_model.xml (plain policy) the same way the ROM build does and stores it as
+#   system/etc/s10-sdhms/siop_model (uses strip_complex_dex and transform from
+#   patches/product_abilist/sdhms/prepare-policies.py)
+# - The key is the target SIOP model name: SEC_FLOATING_FEATURE_SYSTEM_CONFIG_SIOP_POLICY_FILENAME
+#   in target/d1xks/sff.sh
+# - Output: out/modules/siop_hotter_46C-<version>.zip
 import importlib.util
 import os
 import re
@@ -17,7 +19,7 @@ ROOT = TARGET.parent.parent
 
 
 def load_prepare_policies():
-    # 소스 폴더에 __pycache__가 생기지 않도록 바이트코드 저장을 끔
+    # Do not write bytecode, so no __pycache__ is left in the source folder
     sys.dont_write_bytecode = True
     path = TARGET / 'patches' / 'product_abilist' / 'sdhms' / 'prepare-policies.py'
     spec = importlib.util.spec_from_file_location('prepare_policies', path)
