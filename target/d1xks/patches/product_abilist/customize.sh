@@ -59,9 +59,17 @@ SET_PROP "system" "ro.system.build.version.incremental" "$DISPLAY_PDA"
 SET_PROP "product" "ro.product.build.fingerprint" "$DISPLAY_SYSTEM_FINGERPRINT"
 SET_PROP "product" "ro.product.build.version.incremental" "$DISPLAY_PDA"
 
-# vendor, odm: 실기기 S721N과 같이 device는 r12s
+# system_ext: system/system/system_ext/etc/build.prop의 donor(S721B) 식별값을 S721N 값으로 교체
+SET_PROP "system_ext" "ro.product.system_ext.model" "$DISPLAY_MODEL"
+SET_PROP "system_ext" "ro.product.system_ext.name" "$DISPLAY_NAME"
+SET_PROP "system_ext" "ro.product.system_ext.device" "$DISPLAY_SYSTEM_DEVICE"
+SET_PROP "system_ext" "ro.system_ext.build.fingerprint" "$DISPLAY_SYSTEM_FINGERPRINT"
+SET_PROP "system_ext" "ro.system_ext.build.version.incremental" "$DISPLAY_PDA"
+
+# vendor, odm, vendor_dlkm: 실기기 S721N과 같이 device는 r12s
 # vendor의 build id, Android 버전, sdk 값은 실제 vendor(Android 12) 동작에 쓰이므로 그대로 둠
-for part in vendor odm; do
+# vendor_dlkm은 vendor/vendor_dlkm/etc/build.prop. vendor 바이너리 중 vendor_dlkm prop을 읽는 파일 없음(17차 work_dir 검사)
+for part in vendor odm vendor_dlkm; do
     SET_PROP "$part" "ro.product.${part}.model" "$DISPLAY_MODEL"
     SET_PROP "$part" "ro.product.${part}.name" "$DISPLAY_NAME"
     SET_PROP "$part" "ro.product.${part}.device" "$DISPLAY_DEVICE"
@@ -299,6 +307,20 @@ SET_PROP "vendor" "service.sf.prime_shader_cache" "0"
 
 if ! grep -qxF '/dev/ion u:object_r:ion_device:s0' "$WORK_DIR/system/system/etc/selinux/plat_file_contexts"; then
     printf '\n/dev/ion u:object_r:ion_device:s0\n' >> "$WORK_DIR/system/system/etc/selinux/plat_file_contexts"
+fi
+
+# 일반 앱(온도 측정 앱)의 /sys/class/thermal/thermal_zone*/temp 읽기 허용 (사용자 결정 2026-12-11)
+# 순정 정책은 system_app, platform_app, thermal HAL만 sysfs_thermal 읽기 허용. 읽기만 추가하고 쓰기는 추가하지 않음
+# /sys/class/thermal 경로 통과(domain sysfs dir search)와 심볼릭 링크 읽기(domain sysfs lnk_file read)는 기존 규칙으로 허용됨
+# vendor와 system 정책 해시가 달라 부팅 때 cil로 정책을 컴파일하므로 plat_sepolicy.cil 추가분이 그대로 반영됨
+if ! grep -qF '(allow untrusted_app_all sysfs_thermal (file' "$WORK_DIR/system/system/etc/selinux/plat_sepolicy.cil"; then
+    # 파일이 줄바꿈 없이 끝나면 첫 규칙이 마지막 줄에 붙어 부팅 때 정책 컴파일이 실패하므로 줄바꿈 보장
+    sed -i -e '$a\' "$WORK_DIR/system/system/etc/selinux/plat_sepolicy.cil"
+    printf '%s\n' \
+        '(allow untrusted_app_all sysfs_thermal (dir (ioctl read getattr lock open watch watch_reads search)))' \
+        '(allow untrusted_app_all sysfs_thermal (file (ioctl read getattr lock map open watch watch_reads)))' \
+        '(allow untrusted_app_all sysfs_thermal (lnk_file (read getattr)))' \
+        >> "$WORK_DIR/system/system/etc/selinux/plat_sepolicy.cil"
 fi
 
 if ! grep -qF 'mount tmpfs tmpfs /metadata' "$WORK_DIR/system/system/etc/init/hw/init.rc"; then

@@ -33,6 +33,7 @@
 | v1.2.0 | 16차 | 2026-12-11 11:43 | 성공 (zip 미사용) | 기능 | 기기 정보를 SM-S721N(Galaxy S24 FE 한국판)으로 변경, 순정 vendor 바이너리는 `ro.d1xks.*`로 순정 값 유지. s10-runtime32 치환 8곳 누락 |
 | v1.2.1 | 17차 | 2026-12-11 12:35 | 성공 | 수정 | vendor prop 치환 호출을 customize.sh 맨 끝으로 이동(s10-runtime32 포함 51곳) |
 | v1.2.2 | 롬 빌드 없음 (커널 빌드) | 2026-12-12 01:04 | 성공 (boot.img 실기기 확인) | 수정 | 커널: KernelSU-Next legacy `465490a2`(33314, UAPI 5), newfstat 수동 훅으로 init.rc 덧붙이기 복구 (Issue #7) |
+| v1.3.0 | 18차 | 2026-12-12 13:42 | 성공 | 기능 | SIOP 제한 시작 온도 35/41/46/50 °C, 시나리오 37 °C 이상 단계 +3 °C (Issue #6). 수정: system_ext·vendor_dlkm 기기 정보 S721N, 일반 앱 sysfs_thermal 읽기 허용. 롬 zip에 v1.2.2 커널 처음 반영 |
 
 - 시각: 빌드 시작 시각 (`oneui-9-progress.log`)
 - 10차는 `--debug` 빌드 후 같은 소스로 릴리스 빌드를 다시 실행. 릴리스 빌드 시작 시각 기준
@@ -46,7 +47,8 @@
 - `v1.1.0`: 15차 빌드 소스. `v1.0.2` 대비 `target/d1xks/patches/camera/smali/system/priv-app/SamsungCamera/SamsungCamera.apk/0001-Shutter-sound-menu-without-forced-sound.patch` 추가, `camera-feature.xml`에 `SUPER_SLOW_MOTION_RECORDING_FPS=60` 추가. 저장소 `README.md`는 계속 커밋 제외
 - `v1.2.0`: 태그 없음. 16차 빌드 소스는 커밋하지 않음(17차와 차이는 `redirect_vendor_props.py` 호출 위치뿐)
 - `v1.2.1`: 17차 빌드 소스. `v1.1.0` 대비 `target/d1xks/patches/product_abilist/customize.sh`, `redirect_vendor_props.py`(신규), `target/d1xks/sff.sh`, `unica/mods/csc/customize.sh` 변경. 저장소 `README.md`는 계속 커밋 제외
-- `v1.2.2`: `v1.2.1` 대비 `target/d1xks/kernel/`(`boot.img`, `SHA256SUMS`, `README.md`, `d1xks-ksu-newfstat-hook.patch`) 변경(`da4fa78`)과 문서 사본 갱신. 커널 소스는 `kernel/9820_kernel` 로컬 커밋 `c8986484`. `target/d1xks/dvfs/siop_model.xml`(Issue #6), `product_abilist/customize.sh`(sysfs_thermal 규칙), 저장소 `README.md`는 커밋 제외
+- `v1.2.2`: 커밋 `49b7ffc`에 태그. `v1.2.1` 대비 `target/d1xks/kernel/`(`boot.img`, `SHA256SUMS`, `README.md`, `d1xks-ksu-newfstat-hook.patch`) 변경(`da4fa78`)과 문서 사본 갱신. 커널 소스는 `kernel/9820_kernel` 로컬 커밋 `c8986484`. `target/d1xks/dvfs/siop_model.xml`(Issue #6), `product_abilist/customize.sh`(sysfs_thermal 규칙), 저장소 `README.md`는 커밋 제외
+- `v1.3.0`: 18차 빌드 소스. `v1.2.2` 대비 `target/d1xks/dvfs/siop_model.xml`(`dc2dc88`), `target/d1xks/patches/product_abilist/customize.sh` 변경과 문서 사본 갱신. `target/d1xks/modules/`(siop_hotter_46C 모듈 소스), 저장소 `README.md`는 커밋 제외
 
 ## 저장소 구성
 - 기반: DaDevMikey/OneROM `seventeen` `551a42e`(2026-12-02) 이력 위에 `d1xks` 브랜치

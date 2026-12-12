@@ -1570,7 +1570,235 @@
 - 상위 저장소 `kernel/9820_kernel` 상태: `KernelSU-Next`(서브모듈 커밋 변경), `fs/stat.c` 미커밋 수정. 커널 빌드 안 함
 - 실기기 쪽: 관리자 앱(현재 ksud 3.4.0, UAPI 4)을 v3.4.2로 바꿔야 함. 커널만 바꾸고 관리자를 그대로 두면 UAPI 불일치로 부팅 단계가 계속 건너뜀
 
-## 남은 일 (2026-12-12 00:54 기준)
+## 2026-12-12 11:33 SIOP 시험 모듈 적용 확인, 새 기준 동작, 게임 중 상한 주체 (사용자 지시)
+- 조건: 사용자가 meta-overlayfs 메타모듈(KernelSU Developers, 1.3.1)과 `d1xks_siop_test` 설치, 01:23·01:27 재부팅. 확인 11:30(가동 10시간 3분)
+- 적용 확인
+  - `/system/etc/s10-sdhms/siop_model` md5 `ed8fdf69`(새 정책). `/proc/mounts`에 `/system` overlay(lowerdir에 `meta-overlayfs/mnt/d1xks_siop_test/system`)
+  - SDHMS 01:29:11 시작. HyPer 누적(부팅 후)에 SDHMS CPUMaxFreq 1,820,000 259,945 ms, GPUMaxFreq 572,000 289,923 ms → 순정에 없던 새 1단계 값이 실제로 쓰임
+- KernelSU 부팅 단계(Issue #7 관련): `/data/adb/ksu/log/dmesg.log`(01:27), `dmesg.old.log`(01:23) 모두 `init: processing action (post-fs-data) from (/system/etc/init/hw/init.rc:2983)` → `exec ... /data/adb/ksud post-fs-data`(u:r:ksu:s0) 실행, `nonencrypted`(2987줄)도 처리. `modules_update` 비고 모듈이 `modules`로 이동. 00:34 부팅에서는 2,981줄 넘는 동작과 ksud 실행 기록, `ksu/log/dmesg.log` 모두 없었음 → 항상 실패하는 것이 아니라 00:34 부팅에서만 실패. 차이 원인 미확인 → 정정(2026-12-12 11:44 절): 00:34 부팅은 수정 전 커널, 01:23·01:27 부팅은 newfstat 훅 수정 커널(01:06 빌드)과 ksud 3.4.2. 차이는 Issue #7 수정(2026-12-12 00:45, 01:32 절)
+- 새 기준 동작 (부팅 직후, 화면 기록 없음)
+  - 01:29:23 LRP 40.3 → 01:29:33 41.5 °C(AP 58.6 °C)에서 시작. CPU 상한 2,530 → 2,340 → 2,080 → 1,976 → 1,820 MHz 약 10초 단위 하향, GPU 572 MHz
+  - LRP 최고 42.1 °C(01:29:53~01:30:03) 뒤 하강. 01:30:43 LRP 39.0 °C(41 - 2)에서도 유지, 1,820 MHz를 260초 유지한 뒤 01:34:30 무렵(LRP 34.7~35.1 °C) 해제
+  - 해제 온도: 순정(38 °C 시작)과 같이 첫 단계 온도(35 °C) 아래에서 해제. 시작 온도를 올려도 해제 온도는 35 °C로 같음 → 해제는 `temp` 첫 값이 결정
+- 게임 (NIKKE `com.proximabeta.nikke`, 01:37:37~01:45:11, 배터리 방전 -0.4~-1.4 A)
+  - SGM 게임 설정: `performancePolicyForSsrm {"cpu_level":2,"gpu_level":0,"siop_mode":1}` → siop_model 게임 시나리오 CPU id 2(LRP 40/41/43 °C → 제한없음/1,664/1,560 MHz), GPU id 0(→ 제한없음/433/377 MHz)
+  - LRP 33.4 → 최고 40.1 °C(01:45:19), AP 서미스터 최고 52.4 °C. 게임 시나리오(41 °C부터)와 AP 구성요소(41 °C부터) 모두 제한 단계에 닿지 않음 → SDHMS 상한 요청 없음
+  - 게임 중 상한은 GOS(`com.samsung.android.game.gos`) IPM이 HyPer에 직접 요청: CPUMaxFreq 2,236,000 39초, 1,820,000 66초, 1,560,000 7초, 1,378,000 53초, 1,248,000 2초 / GPUMaxFreq 650,000 17초, 572,000 36초, 433,000 22초, 377,000 13초, 325,000 133초, 260,000 74초, 200,000 57초, 156,000 32초(두 게임 구간 누적)
+  - IPM 설정: `checkLrpstAvailability mTargetLRPST 42 mTargetPST 53`, ML로 FPS 추정(`Using ML to infer the FPS`), `maxFps=60`
+  - IPM 오류(donor GOS와 Note10 플랫폼 차이로 추정): `Failed to get platform virtual frequency table: BAD_DATA`, `Failed on setaffinity Invalid argument with 192`(CPU 6·7, BIG), `Disabled bus min frequency control: failed to initialize`
+  - 01:42:43~01:43:23 BIG 최대 1,248~1,560 MHz 구간은 LRP 37.7~38.3 °C로 SIOP 제한이 아님 → GOS IPM 상한
+- 판단
+  - 새 SIOP 기준은 의도대로 41 °C에서 1,820/572 MHz로 시작. 일상 게임 7분에서는 SIOP 제한 없음
+  - 게임 중 체감 성능은 SIOP보다 GOS IPM 동작(오류 포함)의 영향이 큼
+  - 한 번 걸리면 35 °C 아래까지 유지되는 해제 방식은 그대로 → 해제를 앞당기려면 첫 단계 온도 조정 필요(사용자 결정 사항)
+- 자료: `/tmp/claude-1000/s/581376147028/scratchpad/game/`(logcat-all.txt, hyper.txt)
+
+## 2026-12-12 11:44 SIOP 시험 모듈 재검증: 두 번째 게임, CPU Throttling Test (사용자 지시)
+- 사용자 지시: 게임과 일반 부하를 더 실행했으니 앞의 검증 사항 재검증
+- 수집(읽기 전용, 11:40~11:42): `adb.exe logcat -d -b all`(384,302줄 + 11:40:50 이후 3,252줄), HyPer 덤프, md5, `/proc/mounts`, `uname`, 사용자 허용 `su` 읽기(thermal_zone, cooling_device, `cpufreq_max_limit`, `ksud -V`)
+- 적용 상태 유지: `siop_model` md5 `ed8fdf69`, `/proc/mounts`에 모듈 경로 2건. 커널 `#1 SMP PREEMPT Sat Dec 12 01:06:37 KST 2026`(newfstat 훅 수정 커널), `ksud 3.4.2 (uapi: 5)`
+- 부하 구간과 SDHMS 동작
+  | 구간 | 앱 | LRP | AP 서미스터 | SDHMS 상한 요청 |
+  |---|---|---|---|---|
+  | 11:29:59~11:36:57 | NIKKE(충전 중) | 26.4~37.4 °C | 최고 49.9 °C | 없음 |
+  | 11:37:48~11:41:05 | CPU Throttling Test(`com.texts.throttlebench`) | 34.3~40.3 °C | 최고 57.3 °C | 없음 |
+  - HyPer 덤프 SDHMS 항목을 11:31 덤프와 비교: 제한 값(2,530~1,820 / 572)은 변화 없음, 2,730,000·754,000(상한 해제 값)만 125,240 → 144,780 ms. 늘어난 것은 앱 실행 때 `APP_START` 힌트(PID 4121)
+  - 두 구간 모두 LRP가 41 °C(AP 구성요소 1단계)와 게임 시나리오 CPU id 2의 41 °C에 닿지 않음 → 새 기준대로라면 제한 없음이 맞는 결과
+- CPU Throttling Test 중 클럭 (SDHMS `LoadsFreqs`, 10초 단위 관측 평균:최대:최소)
+  - `LoadsFreqs` 값의 주파수 칸은 상한이 아니라 10초 동안 관측한 평균/최대/최소 주파수(쉬는 구간에서 BIG 최대 624 MHz 같은 값이 나옴)
+  - 11:39:15~11:41:00 BIG 평균 2,025~2,309 MHz(최대 2,080~2,600, 최소 1,976~2,236), MID 평균 2,242~2,351 MHz(최대 2,314~2,400)
+  - 같은 시간 HyPer의 CPU 상한 요청 없음(GOS 마지막 요청 11:36:57). BIG 2,080 MHz 부근 유지는 커널 IPA(power_allocator) 동작으로 추정. TMU와 cooling_device 상태는 부하 종료 뒤(11:42) 읽어 모두 0이라 직접 확인은 못 함
+  - 비교: 순정 정책 측정(2026-12-11 23:36~23:38, 같은 앱)에서는 LRP 38 °C 이상에서 SIOP가 BIG을 1,378 MHz로 고정
+- 두 번째 NIKKE 구간 GOS IPM 상한(HYPER-HAL `acquire` 로그로 계산, 11:30:10~11:36:57)
+  - GPUMaxFreq 259초: 650 23초, 572 80초, 433 56초, 377 5초, 325 60초, 260 17초, 200 2초, 156 16초
+  - CPUMaxFreq 38초: 2,236 20초, 1,820 7초, 1,560 1초, 1,248 10초(11:30:11 로딩 직후)
+  - LRP 26~28 °C에서도 CPU 1,248 MHz, GPU 156 MHz 상한 요청 → IPM 상한은 온도만이 아니라 FPS/부하 판단으로도 걸림
+  - IPM 오류 재현: `Failed to get platform virtual frequency table: BAD_DATA` 5회, `Cluster 2 couldn't perform the setAffinity`/`Failed on setaffinity Invalid argument with 192` 8회
+- 앞 절(11:33) 판단 재검증 결과
+  - 새 정책 적용: 유지 확인
+  - 41 °C 미만에서 SIOP 제한 없음: 두 구간 모두 맞음
+  - 게임 중 상한 주체가 GOS IPM: 맞음. 낮은 온도에서도 상한을 거는 것을 추가 확인
+  - 35 °C 아래에서만 해제: 이번 부하에서는 제한이 걸리지 않아 다시 확인하지 못함
+  - Issue #7 "00:34 부팅만 실패, 원인 미확인": 잘못된 판단. 00:34 부팅은 수정 전 커널. 이슈는 이미 01:32에 수정·종료됨(11:33 절에 정정 표시)
+- 자료: `/tmp/claude-1000/s/581376147028/scratchpad/recheck/`(logcat-all.txt, logcat-tail.txt, hyper-dec.txt, hyper-timeline.txt)
+
+## 2026-12-12 11:53 SIOP 35 °C 단계 삭제, 마지막 단계 53 °C (사용자 결정)
+- 사용자 결정: 35 °C 단계를 삭제하고 한 단계씩 당긴 뒤 마지막 단계 추가. 범위는 AP 구성요소와 시나리오 모두, 마지막 단계 53 °C(처음 지시 51 °C에서 변경)
+- 적용 방식: `temp` 목록에서 첫 값(350)을 빼고 끝에 530 추가, `value`는 그대로. 대상은 첫 값이 350인 CPUFreqMax/GPUFreqMax 10줄. Brightness, Charging, VideoLowPowerMode, CameraFps, WifiTput은 그대로
+  | 줄 | 항목 | 이전 temp | 새 temp | value |
+  |---|---|---|---|---|
+  | 76 | AP CPUFreqMax | 350:410:460:500 | 410:460:500:530 | -1:1820000:1378000:1248000 |
+  | 77 | AP GPUFreqMax | 350:410:460:500 | 410:460:500:530 | -1:572000:433000:260000 |
+  | 130, 134 | MultiWindow, Dex CPUFreqMax | 350:410:440:460 | 410:440:460:530 | -1:1378000:1378000:1040000 |
+  | 143, 144 | CameraRecording CPU/GPU | 350:410 | 410:530 | -1:1560000 / -1:433000 |
+  | 153 | CameraLiveFocusPreview GPU | 350:410 | 410:530 | -1:572000 |
+  | 174 | PowerSharing CPU | 350:410 | 410:530 | 1560000:1378000 |
+  | 179 | SpayClockLimit CPU | 350:410 | 410:530 | 2080000:1378000 |
+  | 204 | SmartSwitch CPU | 350:410 | 410:530 | 2236000:1378000 |
+- 결과 동작(AP 구성요소 기준): 46 °C부터 1,820/572 MHz, 50 °C 1,378/433, 53 °C 1,248/260. 제한 해제는 첫 값 41 °C 아래(2026-12-12 11:33 절의 해제 방식 기준)
+  - 첫 값이 -1이 아닌 PowerSharing, SpayClockLimit, SmartSwitch는 41 °C부터 첫 값 상한(이전 35 °C부터)
+- 파일: `target/d1xks/dvfs/siop_model.xml` md5 `33e84d64` → `b8d75c9a`, 크기 10,454 B 그대로. 수정 전 사본 `oneui-9/backup/siop-shift-20261212-1150/siop_model.xml`
+- 검증: XML 파싱 정상. `prepare-policies.py`(donor S721B SDHMS APK, floating_feature, `siop_davinci1x_exynos9820`)로 임시 폴더에 암호화 → 복호화 결과가 수정 파일과 바이트 일치
+- 기기 시험 모듈(`d1xks_siop_test`, md5 `ed8fdf69` 정책)은 아직 이전 값. 롬 빌드, 커밋 안 함
+
+## 2026-12-12 11:53 GOS IPM 오류 조사 (사용자 지시)
+- 수집: 11:40 logcat(11:29:59 NIKKE 시작 구간), `libipm.so` 문자열(donor `GameOptimizingService.apk`, GOS 4.4.00.30, SPA 3.46.32), 기기 sysfs·SELinux 정책 읽기(사용자 허용 `su` 포함)
+- GOS 프로세스: `u0_a88`, 도메인 `platform_app_36`, cpuset `/background`(`Cpus_allowed_list: 0-2`)
+- 오류 1 `Failed to get platform virtual frequency table: BAD_DATA`
+  - 같은 순간(11:29:59.919~978) HYPER-HAL: `getSupportedFrequency(): AIDL getTable is NULL`, `Resouce not supported on this device - resourceID : 0x10002004, 0x11001002/4/6/8, 0x60004000/1, 0x60003003/13`
+  - 원인: 기기 vendor HyPer HAL(Note10 순정)에 GOS가 요청하는 주파수 표 조회 자원이 없음
+  - 영향: 작음. `libipm.so`는 `/sys/power/cpufreq_table`도 읽음. 기기 파일 `r--r--r-- system radio u:object_r:sysfs_power:s0`, vendor 정책 `(allow platform_app_31_0 sysfs_power_31_0 (file (... read ... open ...)))`, mapping `31.0.cil`에 `(typeattributeset platform_app_31_0 (platform_app platform_app_36))` → GOS가 읽을 수 있음
+  - IPM이 요청한 CPU 상한(2,236/1,820/1,560/1,378/1,248 MHz)은 모두 `/sys/power/cpufreq_table` 값. 11:30:21 BIG 관측 최대 2,236 MHz로 상한 적용 확인
+- 오류 2 `Failed on setaffinity Invalid argument with 192`, `Cluster 2 couldn't perform the setAffinity`
+  - 192 = 0xC0 = CPU 6·7(BIG). `sched_setaffinity`는 스레드의 cpuset에 지정 코어가 하나도 없으면 EINVAL
+  - 순정 vendor `init.exynos9825.rc` 669~673줄: top-app 0-7, foreground 0-2,4-7, background·system-background·restricted 0-2. GOS가 0-2 cpuset에 있으면 BIG 고정 실패
+  - cluster 1(CPU 4·5) 실패 로그는 없음 → IPM이 어느 스레드에 클러스터 고정을 쓰는지는 미확인. 게임 중 GOS 스레드 cpuset은 아직 직접 읽지 못함
+  - 영향: IPM 작업 스레드 하나가 BIG 대신 LITTLE(0-2)에서 실행. 상한 제어 자체는 동작
+- 오류 3 `Disabled bus min frequency control: failed to initialize`
+  - HyPer 자원 `0x6000400x`/`0x6000300x` 미지원(위 HYPER-HAL 로그)과 같은 시점. sysfs 경로 `/sys/class/devfreq/17000010.devfreq_mif/scaling_devfreq_min`은 `-rw-rw-r-- radio system`이라 `u0_a88`은 쓸 수 없음
+  - 영향: 게임 중 IPM이 메모리 버스(MIF) 최소 클럭을 올리지 못함. 앱 실행 때 system_server의 `MIFMinFreq 2093000`(10초) 요청은 정상 동작
+- 기타: `Kernel freq changes GPU 433000000/433000000; CPU 2236000000/2730000000` 경고 8회, 11:36:44 이후 `Max log count reached; suppressing subsequent logs`로 IPM 로그 중단
+- 판단: 세 오류 모두 donor GOS가 새 플랫폼 기능(HyPer 자원 조회, 버스 제어)을 찾다가 실패하고 대체 경로로 동작하는 것. 게임 중 클럭을 낮게 묶는 직접 원인은 오류가 아니라 IPM의 상한 판단(LRP 26~28 °C에서도 GPU 156~325 MHz)
+- 수정 후보(전기적 특성/DVFS 정책 변경이라 사용자 결정 필요, 적용 안 함)
+  - 버스 최소 클럭: GOS에 MIF 쓰기 권한 부여(DAC + SELinux) 또는 vendor HAL 변경 → 권장하지 않음
+  - setaffinity: cpuset 범위 변경은 순정 vendor 값 변경 → 권장하지 않음
+- 자료: `/tmp/claude-1000/s/581376147028/scratchpad/gos-apk/lib/arm64-v8a/libipm.so`, `/tmp/claude-1000/s/581376147028/scratchpad/recheck/logcat-all.txt`
+
+## 2026-12-12 11:58 SIOP 브랜치 분리, 게시 (사용자 지시)
+- 사용자 지시: 35 °C부터 시작하는 직전 설정은 기본 브랜치, 35 °C 단계 삭제와 GOS 작업은 `siop` 브랜치로 분기해 게시
+- `d1xks`(GitHub 기본 브랜치): `dc2dc88` "d1xks: SIOP thresholds 35/41/46/50 °C, scenarios +3 °C (#6)"
+  - `target/d1xks/dvfs/siop_model.xml` md5 `33e84d64`(사본 `oneui-9/backup/siop-shift-20261212-1150/`에서 복원)
+- `siop`(새 브랜치, `dc2dc88`에서 분기): `3a43ebb` "d1xks: SIOP drop the 35 °C step, last step 53 °C (#6)"
+  - 같은 파일 md5 `b8d75c9a`
+- push: `git push mine d1xks` `49b7ffc..dc2dc88`, `git push mine siop` 새 브랜치. `git ls-remote`로 두 브랜치 커밋 확인
+- 작성자는 이전 커밋과 같은 `kevin110419`(`git -c`로 지정, 저장소 설정 변경 없음)
+- 미커밋 유지: 저장소 `README.md`, `target/d1xks/patches/product_abilist/customize.sh`(sysfs_thermal 규칙 등). 작업 트리는 `siop` 브랜치에 있음
+- GOS 쪽 소스 수정은 아직 없음(커밋할 내용 없음)
+- 검증 때 생긴 `sdhms/__pycache__/`(11:51 생성) 삭제
+
+## 2026-12-12 11:58 SIOP 시험 모듈 v2 (사용자 지시)
+- `prepare-policies.py`로 `siop` 브랜치 정책(md5 `b8d75c9a`)을 암호화, 복호화 결과가 원본과 바이트 일치
+- 모듈 `d1xks_siop_test` v2(versionCode 2, id는 v1과 같아 설치하면 v1을 대체). 구성은 v1과 같음(`module.prop`, `customize.sh`의 `set_perm_recursive ... u:object_r:system_file:s0`, `system/etc/s10-sdhms/siop_model`, META-INF)
+  - 암호화본 `siop_model` md5 `cce48f26`(IV가 무작위라 v1의 `ed8fdf69`와 다름), zip md5 `d9d2adda`
+- `adb.exe push`로 `/sdcard/Download/d1xks_siop_test_v2.zip` 복사, 기기 쪽 md5 일치. 기존 `d1xks_siop_test.zip`(v1)은 그대로 둠
+- 설치와 재부팅은 사용자
+
+## 2026-12-12 12:01 GOS 개입을 막는 방법 조사 (사용자 질문)
+- 수집(읽기 전용): 사용자 허용 `su`로 `/data/data/com.samsung.android.game.gos/databases/gos-db.db`(+wal)와 `shared_prefs/shared.xml` 복사, `settings list`, `getprop`, donor `GameOptimizingService.apk` `classes.dex` 역어셈블(`dexdump -d`)
+- GOS가 받은 서버 정책 (`Global` 표)
+  - `deviceName = r12s`, `targetServer = 2`, `automaticUpdate = 1`. 기기 `ro.product.device=r12s`, `ro.product.model=SM-S721N` → GOS는 S24 FE용 서버 정책을 받음
+  - `ipmPolicy = {"ipm_target_lrp_high":"420","ipm_target_pst_high":"530","state":"forcibly_enabled"}`, `ipmMode = 2`, `siopMode = 1`
+  - `GlobalFeatureFlag` `ipm`: `state forcibly_enabled`, `forcedFlag 1`, `enabledFlagByServer 1`, `enabledFlagByUser 0` → 사용자 설정과 관계없이 서버가 IPM을 강제로 켬
+  - NIKKE `Package`: `appliedCpuLevel 2`, `appliedGpuLevel 0`, `customSiopMode 1`, `allowMoreHeatValue 30`
+- `allow_more_heat_value` (Settings.Secure)
+  - `com.samsung.android.game.gos.ipm.Labs.getExtraAllowedTemperature()`가 `Settings.Secure.getFloat("allow_more_heat_value", 0) / 10.0`을 돌려줌. `Ipm.startNative()`가 게임 시작 때 이 값을 추가 허용 온도로 넘기고, 값이 있으면 Labs용 주파수 설정(`mLabsAllowedFrequencySettings`)을 사용
+  - 기기 값 `allow_more_heat_value=30`(+3.0 °C), 기록 `allow_more_heat_history=2026/12/11-15:12:00-0.0,2026/12/11-15:12:24-30.0` → 사용자가 Game Booster에서 이미 설정. 이번 게임 측정은 이 설정이 켜진 상태
+  - 네이티브(`libipm.so`)가 이 값을 어디까지 받는지(상한)는 미확인
+- IPM 정책 JSON 키(`com.samsung.android.game.gos.ipm.Policy.parse`): `siop_modes`, `default`, `ipm_target_hardlimit`, `ipm_target_pst_high`, `ipm_target_lrp_high`, `ipm_bottom_freqs`, `ipm_cpu_min_freqs`, `ipm_gpu_min_freqs`, `ipm_cpu_max_freqs`·`ipm_gpu_max_freqs`(allow more heat 상태에서는 읽지 않음), `thread_control` 등. 기본값은 모두 null(네이티브 기본값 사용)
+- 방법별 판단
+  - IPM만 끄기: 사용자 설정으로는 불가(서버 강제). root로 DB를 고치면 가능하지만 서버 동기화(`automaticUpdate 1`) 때 덮어쓰일 수 있음
+  - GOS 비활성화·삭제: 시험은 `pm disable-user --user 0 com.samsung.android.game.gos`(되돌리기 `pm enable`). 롬에서는 OneROM debloat 목록(`SYSTEM_DEBLOAT`, 예 `platform/exynos9825/debloat.sh`)에 `system/priv-app/GameOptimizingService` 추가. 영향(Game Booster 기능, SGM이 SDHMS에 보내는 게임별 cpu/gpu 단계)은 실기기 확인 필요
+  - 트리거 높이기: `allow_more_heat_value` 증가(현재 30), 또는 DB의 `ipm_target_lrp_high`/`ipm_target_pst_high` 수정(서버 동기화로 덮어쓰일 수 있음). 단, IPM은 LRP 26~28 °C에서도 GPU 156~325 MHz 상한을 걸었으므로 온도 목표만 올려서는 저온 상한이 없어지지 않을 수 있음
+- 변경 없음(기기 설정, 앱 상태, 소스 모두)
+- 자료: `/tmp/claude-1000/s/581376147028/scratchpad/gos-data/`, `/tmp/claude-1000/s/581376147028/scratchpad/gos-apk/classes.dump`
+
+## 2026-12-12 12:32 GOS 비활성화 상태 게임 측정 (사용자 지시)
+- 조건
+  - 사용자가 12:19:48 PC에서 `pm disable-user --user 0 com.samsung.android.game.gos` 실행(logcat `PackageManager: setEnabledSetting ... newState = 3`, GOS 프로세스 종료)
+  - 재부팅 안 함 → SIOP 정책은 시험 모듈 v1(`ed8fdf69`, 35/41/46/50 °C). v2는 설치 전
+  - NIKKE 12:20:09 시작, 배터리 방전(-0.1~-0.9 A)
+- 수집(읽기 전용, 12:22:00~12:31:02)
+  - 사용자 허용 `su`로 2초 간격 240개 샘플: 클러스터 현재·`scaling_max_freq`, `/sys/power/cpufreq_max_limit`, 켜진 코어, GPU 클럭·`gpu_busy`, thermal_zone 0~4, cooling_device 0~4, 배터리 전류·온도, `/proc/stat`
+  - `dumpsys SurfaceFlinger --latency`(NIKKE SurfaceView 층) 1초 간격 → 프레임 21,319개로 FPS 계산
+  - logcat, HyPer 덤프(시작·끝)
+- 결과
+  - HyPer 상한 요청 0건(GOS 없음, SDHMS 상한 없음). HyPer 덤프 차이도 SDHMS `APP_START` 해제 값(2,730/754) 7초 증가뿐. `cpufreq_max_limit` 계속 2,730,000
+  - LRP 33.2 → 40.4 °C(최고 12:30:09), AP 서미스터 최고 54.0 °C → v1 기준 41 °C에 닿지 않아 SIOP 제한 없음
+  - 커널: BIG 냉각 장치(thermal-cpufreq-2) 단계 1~5가 활성 샘플의 64%. BIG `scaling_max_freq` 2,730 77회, 2,600 66회, 2,530 74회, 2,470 8회, 2,340 3회. MID, LITTLE, GPU 냉각 장치는 계속 0. 코어 꺼짐 없음
+  - 온도: BIG 평균 63.2, 최고 76 °C / MID 최고 71 °C / G3D 최고 63 °C
+  - FPS(게임 중 510초): 평균 41.2, 앞 절반 44.3, 뒤 절반 38.1. 10초 구간 최고 59.9
+  - BIG 냉각 단계별: 0단계 FPS 47.1(BIG 평균 1,750 MHz) / 1단계 42.7(2,195) / 2단계 36.4(2,459) / 3단계 이상 34.8(2,456). BIG 실제 클럭은 단계가 높을 때 오히려 높음 → FPS 차이는 장면 부하 차이가 주원인이고 커널 제한 폭(최대 2,730 → 평균 약 2,520 MHz)은 작음
+  - GPU: Interactive governor, 상한 754 MHz 그대로. 평균 283 MHz, `gpu_busy` 평균 59%. BIG 사용률 75~88%로 CPU 쪽 부하가 큼
+- GOS 비활성화의 부작용
+  - SGM이 NIKKE를 게임으로 인식하지 않음: `SGM:SemGameManager: isGamePackage(), pkgName=com.proximabeta.nikke, ret=false`, `SGM:GosClientManager: bindService: result=false` → SDHMS 게임 시나리오(GameThermal)와 SGM의 SDHMS 동기화 없음
+  - Game Booster(`GameTools`): `InitializationUseCase: va.q: bind with GOS is failed.` → 게임 부스터 기능 사용 불가
+  - 앱 충돌(FATAL EXCEPTION, ANR) 없음
+- 한계: GOS 켠 상태의 FPS 기록이 없어 FPS 향상 여부는 비교 불가
+- 자료: `/tmp/claude-1000/s/581376147028/scratchpad/nogos/`(samples.txt, fps.txt, logcat.txt, logcat-before.txt, hyper-*-dec.txt), 분석 스크립트 `/tmp/claude-1000/s/581376147028/scratchpad/analyze_nogos.py`
+
+## 2026-12-12 12:51 GOS 비활성화 유지 (사용자 결정)
+- 사용자: GOS를 껐을 때 체감 성능이 더 좋아 비활성화 유지. 기기 상태 `enabled=3`(사용자 비활성화), 재부팅 뒤에도 유지
+- 롬에서 GOS를 뺄지(debloat)는 아직 결정 없음
+
+## 2026-12-12 13:02 SIOP v2 + GOS 비활성화 게임 측정 (사용자 지시)
+- 조건: 사용자가 v2 모듈 설치 후 재부팅(SDHMS `onCreate` 12:36:19). `siop_model` md5 `cce48f26`(v2), 모듈 `version=v2`. GOS `enabled=3`, 프로세스 없음. NIKKE 12:50:17 시작, 배터리 방전(평균 -224 mA)
+- 수집: 12:51:20~13:00:24, 방법은 12:32 절과 같음
+- 부팅 직후: 12:36:24 LRP 40.2 °C(AP 57.5 °C)에서도 SDHMS 상한 없음(v1에서는 같은 상황인 01:29:33 LRP 41.5 °C에서 1,820 MHz 제한) → v2의 AP 구성요소 46 °C 시작이 반영됨
+- 게임 중 SDHMS 제한 (HYPER-HAL `[4089 / 3]` CPU, `[4089 / 5]` GPU)
+  - 12:56:35 LRP 41.0 °C에서 시작. CPU 상한 2,600 → 2,530 → 2,470 → 2,340 → 2,236 → 2,080 → 1,976 → 1,820 → 1,664 → 1,560 MHz(12:58:05), 10초에 한 단계. GPU 650 → 572 → 433 MHz
+  - 12:58:15 LRP 39.8 °C에서 해제 시작, CPU 1,664 → … → 2,530 MHz(12:59:25)로 10초에 한 단계씩 복귀, GPU 12:58:35 해제
+  - 12:59:35 LRP 41.0 °C에서 다시 하향 시작, 12:59:37 해제(앱 전환), 12:59:39~12:59:55 짧게 다시 걸린 뒤 해제
+  - LRP 최고 41.3 °C(12:56:45~12:57:05 구간 41.1~41.3), AP 서미스터 최고 54.5 °C
+  - 값 대응: GPU 433 = GameThermal GPU id 0의 41 °C 값, CPU 1,560 = GameThermal CPU id 1의 41 °C 값(41 °C에서 1,560인 것은 id 1뿐). 이 시나리오의 temp는 `400:410:430`(+3 °C 적용본, v2에서 바꾸지 않은 항목) → 41 °C 시작, 40 °C 아래에서 해제
+  - GOS가 꺼져 SGM `isGamePackage(nikke)`는 false지만, SGM `handleResume(). ... category: game`, SSRM `GameAppUtils.isGame` 호출 뒤 SDHMS 게임 시나리오는 적용됨. 단계(CPU id 1)를 어디서 받는지는 미확인(GOS 켠 상태에서는 SGM `cpu_level 2`)
+- 커널: BIG 냉각 단계 1~4가 샘플의 65%, BIG `scaling_max_freq` 2,730 71회, 2,600 72회, 2,530 69회, 2,470 8회, 2,340 1회. MID, LITTLE, GPU 냉각 장치 0, 코어 꺼짐 없음. BIG 평균 63.1, 최고 75 °C / MID 최고 69 °C / G3D 최고 61 °C
+- GPU: 평균 158 MHz, `gpu_busy` 평균 43%
+- FPS: 수집 실패. 원인은 FPS 스크립트의 층 이름 패턴 `f[0-9a-f]*`가 이번 층 이름의 16진수 앞부분을 잘라 없는 층을 조회한 것(319회 모두 `n=1`). 12:32 절 측정은 층 이름이 `f`로 시작해 우연히 동작. 패턴을 `(^|[ {])[0-9a-f]+ SurfaceView...`로 고침
+- 판단
+  - 일반 부하에서는 v2(46 °C 시작)가 의도대로 동작. 부팅 직후 제한이 없어짐
+  - 게임 중에는 AP 구성요소보다 게임 시나리오(41 °C 시작, 40 °C 아래 해제)가 먼저 걸림. 게임에서 제한을 더 늦추려면 GameThermal 그룹 temp(`400:410:430`) 조정이 필요(사용자 결정 사항)
+  - 제한은 10초에 한 단계씩 내려가고 올라오므로, 41 °C 부근을 오가면 1~2분 단위로 클럭이 출렁임
+- 자료: `/tmp/claude-1000/s/581376147028/scratchpad/v2game/`(samples.txt, logcat*.txt, hyper-*-dec.txt)
+
+## 2026-12-12 13:15 SIOP 모든 LRP 시나리오 46 °C 시작, 시험 모듈 v3에 GOS 제거 선택 추가 (사용자 결정)
+- 사용자 결정: SIOP 제한 시작 온도를 모든 시나리오에서 46 °C로. 방식은 "해제(-1) 온도 유지, 첫 제한 단계를 46 °C로, 이후 단계는 같은 폭 이동". KernelSU 모듈에 GOS 제거를 볼륨키 선택으로 추가, 5초 입력 없으면 유지
+- 제한 시작 온도 = 각 항목에서 값이 -1(제한 없음)이 아닌 첫 단계의 온도
+- 대상: tempType이 LRP, LRP*BAT인 CPUFreqMax/GPUFreqMax 항목. 제외: AppStart, Badge, WakeUp(tempType AP, AP 서미스터 60 °C 시작), LowTemp(BAT 저온 보호), 온도 조건 없는 고정값 항목, 밝기·충전·Wi-Fi·모뎀 등 CPU/GPU 외 제한
+- 변경(`target/d1xks/dvfs/siop_model.xml`, `siop` 브랜치 작업 트리, 25줄)
+  | 줄 | 항목 | 이전 temp | 새 temp | value(그대로) |
+  |---|---|---|---|---|
+  | 209~218 | GameThermalCpuControl id -6~3 | 400:410:430 | 400:460:480 | -1:…:… |
+  | 225~229 | GameThermalGpuControl id -2~2 | 400:410:430 | 400:460:480 | -1:…:… |
+  | 130, 134 | MultiWindow, Dex CPU | 410:440:460:530 | 410:460:480:550 | -1:1378000:1378000:1040000 |
+  | 143, 144 | CameraRecording CPU/GPU | 410:530 | 410:460 | -1:1560000 / -1:433000 |
+  | 153 | CameraLiveFocusPreview GPU | 410:530 | 410:460 | -1:572000 |
+  | 196 | EarlySIP CPU | 400:420 | 400:460 | -1:1560000 |
+  | 200 | SIP CPU (LRP.BAT) | 400.0:420.0:440.360:450.380 | 400.0:460.0:480.360:490.380 | -1:1560000:1456000:1378000 |
+  | 174, 179, 204 | PowerSharing, SpayClockLimit, SmartSwitch CPU | 410:530 | 460:580 | 1560000/2080000/2236000:1378000 |
+  - 그대로: AP 구성요소(410:460:500:530), Heavyuser GPU(430:460) → 이미 46 °C 시작
+  - 카메라 녹화·LiveFocus는 이전(v2) 53 °C 시작에서 46 °C 시작으로 앞당겨짐
+  - 게임 시나리오는 46 °C에서 시작해 LRP 40 °C 아래에서 해제
+- 검증: XML 파싱 정상. 다시 계산한 결과 LRP·LRP*BAT CPU/GPU 항목 28개 모두 46 °C 시작. md5 `b8d75c9a` → `6db3cd57`, 크기 10,454 B 그대로. 수정 전 사본 `oneui-9/backup/siop-start46-20261212-1313/`. `prepare-policies.py` 암호화·복호화 바이트 일치
+- 시험 모듈 v3 (`d1xks_siop_test`, versionCode 3)
+  - 정책: 위 46 °C 정책 암호화본(md5 `d5196986`)
+  - GOS 제거: `customize.sh`에서 `timeout 5 /system/bin/getevent -lq | grep -m 1 -E 'KEY_VOLUME(UP|DOWN) +DOWN'`로 키를 읽고, 볼륨 위면 `REMOVE="/system/priv-app/GameOptimizingService"`, 설명 끝에 `[GOS removed]` 추가
+  - 근거(기기 `ksud` 3.4.2 내장 설치 스크립트): `install_module`이 `customize.sh` 실행 뒤 `for TARGET in $REMOVE; do mark_remove $MODPATH$TARGET`, `mark_remove`는 `mknod $1 c 0 0`(overlayfs 화이트아웃). meta-overlayfs `metainstall.sh`는 `install_module` 뒤 `cp -af`로 ext4 이미지(`modules.img`)에 복사하고 `mark_replace`만 재정의 → 화이트아웃 유지
+  - 시험: `bash -n` 통과. 가짜 getevent로 볼륨 위/아래/입력 없음 세 경우 분기와 `REMOVE`, 설명 표시 확인. 실제 키 입력과 GOS 숨김은 기기 설치 후 확인 필요
+  - zip md5 `26a4fa53`, `adb.exe push`로 `/sdcard/Download/d1xks_siop_test_v3.zip` 복사(13:15), 기기 쪽 md5 일치
+  - 원본 폴더: `/tmp/claude-1000/s/581376147028/scratchpad/siop-module-v3/`(scratchpad라 지워질 수 있음)
+- 롬 빌드, 커밋 안 함
+
+## 2026-12-12 13:17 siop 브랜치 폐쇄, 모듈 별도 배포로 전환 (사용자 지시)
+- 사용자 지시: `siop` 브랜치 폐쇄, KernelSU 모듈을 별도로 배포
+- 보관(브랜치 삭제 전): `oneui-9/backup/siop-module-v3-20261212-1317/`에 46 °C 평문 정책(`siop_model.xml` md5 `6db3cd57`), v3 모듈 원본, v3 zip
+- git: 작업 트리의 `siop_model.xml` 변경을 되돌린 뒤(`git checkout --`) `git switch d1xks`, `git branch -D siop`(was `3a43ebb`), `git push mine --delete siop`. `git ls-remote`로 원격 `siop` 없음 확인. 작업 트리 `siop_model.xml`은 `d1xks`의 35/41/46/50 °C 판(`33e84d64`)
+- 삭제된 커밋 `3a43ebb`(35 °C 단계 삭제, v2 정책)는 필요하면 로컬 reflog나 SHA로 복구 가능
+
+## 2026-12-12 13:21 모듈 siop_hotter_46C 작성 (사용자 결정)
+- 사용자 결정: 배포는 d1xks-oneui9 저장소 Release 첨부, 롬 정책은 35/41/46/50 °C(`dc2dc88`) 유지, 모듈 id `siop_hotter_46C`, 볼륨키 대기 10초
+- 위치: `target/d1xks/modules/siop_hotter_46C/` (미커밋)
+  - `siop_model.xml`: 46 °C 평문 정책(md5 `6db3cd57`, 13:15 절 내용)
+  - `module/module.prop`: `id=siop_hotter_46C`, `name=SIOP hotter 46C (d1xks)`, `version=v1.0.0`, `versionCode=1`, `author=kevin110419`
+  - `module/customize.sh`: 대상 확인 → 권한·레이블 지정 → 볼륨키로 GOS 제거 선택(10초, 입력 없으면 유지)
+    - 대상 확인: `getprop ro.boot.em.model`이 `SM-N971N`이 아니거나 `/system/etc/s10-sdhms/siop_model`이 없으면 `abort`. 롬 설치 스크립트(`scripts/internal/build_flashable_zip.sh`)도 `ro.boot.em.model`로 모델 확인
+  - `module/META-INF/com/google/android/`: v3와 같은 `update-binary`, `updater-script`
+  - `build.py`: `prepare-policies.py`의 `strip_complex_dex`, `transform`을 불러 암호화, 키는 `target/d1xks/sff.sh`의 SIOP 모델 이름(`siop_davinci1x_exynos9820`), 결과 `out/modules/siop_hotter_46C-<version>.zip`. `sys.dont_write_bytecode`로 `__pycache__` 생성 막음
+- 빌드: `out/modules/siop_hotter_46C-v1.0.0.zip` md5 `22706995`. zip 안 정책 복호화 결과가 평문 xml과 바이트 일치
+- 시험(가짜 getprop·getevent): 다른 모델 → abort, 정책 파일 없음 → abort, 볼륨 위 → `REMOVE`와 `[GOS removed]`, 볼륨 아래 → 유지, 입력 없음 → 10초 뒤 유지. 키를 떼는 이벤트가 오면 바로 진행
+- 미확인: 실기기의 `ro.boot.em.model` 값(기기 연결 끊김, adb `no devices`). 값이 다르면 설치가 거부되므로 배포 전에 확인 필요
+- 커밋, push, Release 생성 안 함
+
+## 남은 일 (2026-12-12 13:21 기준)
 1. 사용자 실기기 확인: 보안 폴더 생성(초기화로 삭제됨), 계정 재로그인
 2. data 유지 설치 시 서명 기록 문제 재발 방지: 빌드마다 fingerprint를 바꾸는 방식 검토 여부 사용자 결정
 3. TWRP `twrp sideload`(OpenRecoveryScript) 현상: 14차에서 화면 직접 시작 방식으로 정상 설치 확인(09:13 절). README 설치 절차 반영 여부 결정
@@ -1586,7 +1814,21 @@
 13. (해결) SM-S721N 기기 정보(11:35, 11:53, 12:44 절): 17차 설치(13:23 절), 사용자 실기기 확인, `v1.2.1` 커밋, 태그, push(15:25 절). system_ext(15:32 절), vendor_dlkm(15:56 절) 식별값 누락 수정은 소스만 반영, 다음 빌드에 포함
 14. kmxservice `IFabricCryptoService` null 크래시, 설정 앱 자녀 보호(Supervision) 메뉴 크래시(`com.samsung.android.app.parentalcare` 없음) 원인 확인 여부 결정(15:32 절)
 15. KernelSU-Next 관리자에서 Shell root 허용 해제(사용자, 15:56 절, 23:32에 다시 허용)
-16. SIOP 임계 온도 상향(Issue #6): 소스 반영(2026-12-11 23:59 절). 시험 모듈로 기기 적용됨(2026-12-12 01:29 절, siop_model md5 ed8fdf69). 같은 부하로 재측정
+16. SIOP 임계 온도 상향(Issue #6): 소스 반영(2026-12-11 23:59 절). 시험 모듈로 기기 적용됨(2026-12-12 01:29 절, siop_model md5 ed8fdf69). 같은 부하로 재측정. 41 °C 이상이 이어지는 부하에서 1,820 MHz 단계와 35 °C 해제 재확인 필요(2026-12-12 11:44 절: 이번 부하는 LRP 최고 40.3 °C로 제한 없음). 첫 단계 온도 조정은 결정·소스 반영(2026-12-12 11:53 절: 35 °C 단계 삭제, 410:460:500:530). `siop` 브랜치 `3a43ebb`, 시험 모듈 v2 폰 복사(2026-12-12 11:58 절). v2 설치 확인(2026-12-12 13:02 절: 부팅 직후 LRP 40.2 °C 제한 없음). 46 °C 시작·41 °C 해제는 게임 외 고부하에서 확인 필요(게임 중에는 GameThermal 41 °C가 먼저 걸림). GameThermal 포함 모든 LRP CPU/GPU 46 °C 시작으로 결정·반영(2026-12-12 13:15 절, 미커밋). 46 °C 정책은 롬이 아니라 모듈 `siop_hotter_46C`로 배포(2026-12-12 13:21 절). 롬은 35/41/46/50 °C 유지. 실기기 `ro.boot.em.model` 확인, 모듈 설치 시험, 커밋·push·Release 생성은 사용자 허락 대기. 기본 브랜치(`d1xks`)에 둘지 결정
 17. 온도 앱용 `sysfs_thermal` 읽기 규칙: 소스 반영(2026-12-11 23:52 절). 다음 빌드 후 실기기에서 온도 앱 확인. 빌드 전 secilc 전체 컴파일 검사 여부 결정
 18. G3D ECT 차이(기기 BL HWH5, 트립 75 °C·k_pu 120)와 문서 기준 BL(HXJ2) 정리 여부 결정(23:42 절)
 19. (해결) KernelSU-Next 모듈 미적용(Issue #7): 커널 `c8986484`(로컬), OneROM `da4fa78` push, 이슈 닫음(2026-12-12 01:32 절). 롬 zip 반영은 다음 빌드(사용자: 다른 작업 이후로 보류). README 갱신 안 함(사용자 결정)
+20. GOS IPM 오류: 조사 완료(2026-12-12 11:53 절). 세 오류 모두 대체 경로로 동작, 수정 안 함. 게임 중 GOS 스레드 cpuset 직접 확인(사용자가 게임 실행 중 읽기)은 선택. GOS 개입 차단 방법 조사(2026-12-12 12:01 절): 비활성화 시험 1회(2026-12-12 12:32 절: 상한 요청 0건, FPS 평균 41.2, Game Booster·SGM 게임 인식 상실). GOS 켠 상태 FPS 비교 측정 여부, 롬 debloat 여부 결정(시험 모듈 v3에 볼륨키 선택 GOS 제거 추가, 2026-12-12 13:15 절). 기기에서 GOS는 현재 비활성화 상태(되돌리기 `pm enable com.samsung.android.game.gos`)
+
+## 2026-12-12 13:59 18차 빌드 결과 (system_ext 기기 정보, sysfs_thermal 읽기 규칙, SIOP 35/41/46/50 °C)
+- 18차: 13:42:51~13:59:19(16분 28초), 릴리스. `source buildenv.sh d1xks; DEBUG=false bash scripts/make_rom.sh -f`. 콘솔 `oneui-9/make_rom-d1xks-18.console`
+- 결과: `out/OneROM_Delta_9.0.1.1_20261212_d1xks-sign.zip` 5,152,070,009 B, SHA-256 `4d801e8a7725e41974c53c7f00aba804c2ad8144c6ac138bad2904d2bf825142`
+- 반영 확인(14:00)
+  - `system/system/system_ext/etc/build.prop`: model `SM-S721N`, name `r12sksx`, device `essi`, fingerprint `samsung/r12sksx/essi:17/CP2A.260605.016/S721NKSUFEZJB:user/release-keys`, incremental `S721NKSUFEZJB`
+  - `vendor/vendor_dlkm/etc/build.prop`: model `SM-S721N`, device `r12s`
+  - `plat_sepolicy.cil`: `allow untrusted_app_all sysfs_thermal` 규칙 3줄
+  - `etc/s10-sdhms/siop_model`: 복호화 결과 md5 `33e84d64`, `target/d1xks/dvfs/siop_model.xml`(커밋 `dc2dc88`)과 일치
+  - vendor prop 치환 51곳, 남은 원래 이름 0곳(17차와 같음)
+  - zip의 `boot.img`: `target/d1xks/kernel/boot.img`(v1.2.2 커널, KernelSU-Next 33314, 2026-12-12 01:06:37 빌드)와 앞부분 53,383,168 B 일치, 끝에 `SEANDROIDENFORCE` 16 B 추가
+  - `target/d1xks/modules/siop_hotter_46C/`는 work_dir과 zip에 없음(롬 미포함)
+- 미커밋 상태로 빌드: `target/d1xks/patches/product_abilist/customize.sh`, `target/d1xks/modules/`, 저장소 `README.md`
