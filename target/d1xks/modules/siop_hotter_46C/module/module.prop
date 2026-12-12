@@ -1,0 +1,6 @@
+id=siop_hotter_46C
+name=SIOP hotter 46C (d1xks)
+version=v1.0.0
+versionCode=1
+author=kevin110419
+description=OneROM One UI 9 for Galaxy Note10 5G (SM-N971N) only. SIOP CPU/GPU limits start at LRP 46C in every LRP scenario (release temps kept). Optional GOS removal at install
