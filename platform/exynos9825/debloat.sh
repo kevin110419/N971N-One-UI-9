@@ -139,7 +139,6 @@ system/app/BBCAgent
 system/app/DsmsAPK
 system/app/AASAservice
 system/app/HMT
-system/app/AllShareAware
 system/app/AllshareMediaShare
 "
 
