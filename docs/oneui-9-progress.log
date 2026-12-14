@@ -574,3 +574,38 @@
 2026-12-12T15:39+09:00 oneui-9 verify: 부팅 후 logcat 전체(15:23~)에 FATAL EXCEPTION, ANR, Fatal signal, am_crash, am_anr 없음, tombstone·dropbox 크래시 항목 없음. am_wtf는 부팅 초기 서비스 미등록, non-protected broadcast 경고뿐
 2026-12-12T15:41+09:00 oneui-9 decision: 사용자: Issue #8 해결·완료 판정, 커밋과 완료 처리 지시
 2026-12-12T15:41+09:00 oneui-9 doc: changelog-v1.4.0.md 갱신(표준 제한 보증 확인 전 표시 삭제, Issue #8 완료, 추후 계획에 data 유지 설치 시 스토어 업데이트본 잔존 항목)
+2026-12-12T15:41:35+09:00 oneui-9 commit: d1xks 96c357f "d1xks: v1.4.0 docs, OTA and Warranty & care removal done (#8)". 저장소 docs/를 oneui-9/docs와 일치시킴(changelog/ 20개 추가, port.md·progress.log 갱신, progress.md·versions.md 사본 삭제). staged 바이트 hash-object 일치, push·태그 안 함, README.md 미포함
+2026-12-12T15:41:47+09:00 oneui-9 issue: Issue #8에 결과 댓글 작성 후 닫음(completed)
+2026-12-12T15:42:34+09:00 oneui-9 tag: 사용자 승인. v1.4.0(경량)을 620096e에 생성, git push mine d1xks bd886f0..96c357f, git push mine v1.4.0 완료(ls-remote 확인)
+2026-12-12T15:42:34+09:00 oneui-9 doc: changelog-v1.4.0.md 태그 표기 갱신(미생성 → v1.4.0). 저장소 docs/ 사본은 다음 커밋 때 반영
+2026-12-13T09:40+09:00 oneui-9 request: 사용자: Quick Share 보내기 화면에 다른 기기가 보이지 않음, 확인 지시
+2026-12-13T09:40:43+09:00 oneui-9 check: 기기 R3CN30BLPDJ(v1.4.0, 20261212) 연결. pm list features에 bluetooth_le, wifi.aware, wifi.direct, wifi.rtt 있음, 순정 vendor/etc/permissions와 같음. ShareLive는 /data/app 스토어 업데이트본(1391005205)
+2026-12-13T09:41+09:00 oneui-9 check: logcat 09:31:49 ShareLive [ApplicationSourceImpl] NameNotFoundException: com.samsung.android.aware.service, 직후 [ShareSliceProvider] ShareAgentNotEnabledException, nearbyDevices=[]
+2026-12-13T09:41+09:00 oneui-9 check: com.samsung.android.aware.service = system/app/AllShareAware(donor S721B 4.6.11.16, 순정 N971N에도 있음). platform/exynos9825/debloat.sh:142가 삭제(19차 콘솔 143행). 업스트림 OneROM 383c548(2026-11-11) exynos9820 debloat 항목을 복사한 것
+2026-12-13T09:41:44+09:00 oneui-9 source: platform/exynos9825/debloat.sh에서 system/app/AllShareAware 줄 삭제, bash -n 통과. 미커밋, 빌드 안 함
+2026-12-13T09:43+09:00 oneui-9 decision: 사용자: Issue 등록 지시, AllShareAware.apk 설치 시험은 사용자가 직접 진행
+2026-12-13T09:45:04+09:00 oneui-9 issue: Issue #9 "Quick Share: AwareService(AllShareAware) debloat로 주변 기기 검색 불가" 등록(bug, kevin110419/d1xks-oneui9)
+2026-12-13T09:51+09:00 oneui-9 request: 사용자: AllShareAware 설치 시험 후에도 같은 증상, 화면 아래 '퀵 셰어를 사용하려면 설정에서 "퀵 셰어 연결"을 사용 설정하세요.' 문구 표시
+2026-12-13T09:51:29+09:00 oneui-9 check: 기기 09:47 재부팅(uptime 3분). pm path com.samsung.android.aware.service 결과 없음, /data/app·/data/adb/modules·modules_update·/sdcard/Download에 AllShareAware 없음, 이번 부팅 logcat에 설치 요청(adbd exec:cmd package) 기록 없음. 부팅 시 UserSystemPackageInstaller "com.samsung.android.aware.service is allowlisted but not present"
+2026-12-13T09:51+09:00 oneui-9 check: 09:50:41~45 logcat에 같은 NameNotFoundException, [DeviceSharingViewModel] onDiscoveryPreconditionError ShareAgentNotEnabledException. 화면 문구는 이 오류의 안내로 판단, AwareService 미설치 상태라 시험 미성립
+2026-12-13T09:52+09:00 oneui-9 check: AllShareAware.apk 매니페스트 sharedUserId android.uid.asf_awareshare, minSdk 29, targetSdk 37, 필수 uses-feature wifi.direct(기기에 있음). 일반 앱 설치를 막을 항목 미발견
+2026-12-13T09:52:42+09:00 oneui-9 install: 사용자 adb.exe install AllShareAware.apk 실패: -3001 INSTALL_FAILED_REJECTED_BY_BUILDTYPE. logcat AASA_ASKSManager "Violate security policy of MSTG. Package(com.samsung.android.aware.service) is blocked.", initiating=com.android.shell, 서명 인증서 검증은 통과
+2026-12-13T09:53+09:00 oneui-9 check: APK SEC-INF/buildinfo.xml 토큰 MODE 0, KEYTYPE platform, VERSION 116059356. 플랫폼 키 시스템 앱이라 ASKS가 adb 설치를 차단, 일반 앱 설치 시험 불가
+2026-12-13T09:53:41+09:00 oneui-9 file: 시험용 KernelSU 모듈 d1xks_aware_test.zip 작성(scratchpad, system/app/AllShareAware에 donor APK+oat, SHA-256 42e569cd...cbbbcb0d556a). 기기 설치는 사용자가 진행
+2026-12-13T10:14+09:00 oneui-9 decision: 사용자: 시험용 모듈 설치 후 Quick Share 정상 동작 확인, Issue #9 해결 처리 지시
+2026-12-13T10:14:11+09:00 oneui-9 verify: 09:58 부팅. pm path com.samsung.android.aware.service = /system/app/AllShareAware/AllShareAware.apk(4.6.11.16, pkgFlags SYSTEM). 이번 부팅 logcat에 NameNotFoundException(aware.service), ShareAgentNotEnabledException 0건
+2026-12-13T10:14:24+09:00 oneui-9 issue: Issue #9에 해결 댓글(원인, 수정, 모듈 시험 결과) 작성 후 닫음(completed). debloat.sh 수정은 미커밋, 다음 빌드에 반영
+2026-12-13T11:14+09:00 oneui-9 request: 사용자: 새 빌드 지시(커밋 지시 없음)
+2026-12-13T11:14:28+09:00 oneui-9 build: make_rom 20차 시작 (./build.sh d1xks -f --release, 커밋 96c357f + 미커밋 platform/exynos9825/debloat.sh(AllShareAware 줄 삭제, #9), 콘솔 oneui-9/make_rom-d1xks-20.console)
+2026-12-13T11:24:25+09:00 oneui-9 build: make_rom 20차 성공 (9분 57초, 11:14:28~11:24:25, 릴리스, exit 0), out/OneROM_Delta_9.0.1.1_20261213_d1xks-sign.zip 5,142,317,682 B(19차 대비 +5,105,134 B), SHA-256 96610359...c34ae81de827b38f
+2026-12-13T11:25+09:00 oneui-9 verify: 20차 콘솔에 AllShareAware 삭제 줄 없음, error/fail 0건. work_dir system/app/AllShareAware에 APK+oat/arm64(odex, vdex), fs_config-system·file_context-system 항목(system_file) 존재
+2026-12-13T11:28+09:00 oneui-9 decision: 사용자: 20차를 v1.4.1(수정)로 지정, debloat.sh 수정 커밋 승인
+2026-12-13T11:29:25+09:00 oneui-9 commit: d1xks 398e2c3 "d1xks: keep AllShareAware so Quick Share finds nearby devices (#9)" (platform/exynos9825/debloat.sh). staged 바이트 hash-object 일치, push·태그 안 함, README.md 미포함
+2026-12-13T11:30+09:00 oneui-9 doc: docs/changelog/changelog-v1.4.1.md 작성(변경 사항 5개, 추후 계획은 v1.4.0 항목 이어받고 태그를 enhance로 갱신)
+2026-12-13T11:30:09+09:00 oneui-9 tag: 사용자 승인. v1.4.1(경량)을 398e2c3에 생성, git push mine d1xks 96c357f..398e2c3, git push mine v1.4.1 완료(ls-remote 확인)
+2026-12-13T11:30:09+09:00 oneui-9 doc: changelog-v1.4.1.md 태그 표기 갱신(미생성 → v1.4.1). 저장소 docs/ 사본은 다음 커밋 때 반영
+2026-12-13T11:57:11+09:00 oneui-9 research: 사용자 질문: Thermal Guardian 온도 기준 상향이 SIOP를 override하는지. 기기 읽기 전용(pm list, settings list, pm path, pull, dumpsys sdhms), Thermal Guardian 9.0.07과 기기 SDHMS APK dexdump
+2026-12-13T11:58:38+09:00 oneui-9 result: SDHMS setThermalThrottlingDelta는 |delta| 2 이하만 허용, Temperature.SKIN.shift = -10 x delta(0.1 °C)로 SKIN 측정값만 보정. 정책 표 값과 LRP 판정은 그대로. d1xks siop_model의 CPU/GPU 제한은 LRP 기준(23곳)이라 영향 없음, SKIN 규칙(CHG+DISPLAY Charging 36 °C, siop_default SKIN 항목)만 해당. 변경 없음
+2026-12-14T12:45:58+09:00 oneui-9 git: mine 원격 주소 변경(d1xks-oneui9 → N971N-One-UI-9, 저장소 이름 변경). ls-remote로 d1xks 확인. 앞서 mine의 dependabot 브랜치 2개(checkout-7, setup-java-6) 삭제(시각 근거 없음)
+2026-12-14T12:46:43+09:00 oneui-9 git: 사용자 승인. README.md 영문 설치 가이드 추가 커밋 2449fdb, git push mine d1xks 398e2c3..2449fdb 완료(ls-remote 확인)
+2026-12-14T12:48:23+09:00 oneui-9 git: 사용자 지시(git commit && push). 저장소 docs/ 사본 동기화: changelog-v1.4.0.md 갱신, changelog-v1.4.1.md 추가, oneui-9-progress.log 갱신
